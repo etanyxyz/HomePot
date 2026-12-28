@@ -9,7 +9,7 @@
  * motion at all, so ``prefers-reduced-motion`` is moot.
  */
 
-import { LitElement, css, html, type TemplateResult } from "lit";
+import { LitElement, css, html, svg, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 
 import { formatMoney } from "../money";
@@ -17,10 +17,14 @@ import type { PotCategory } from "../types";
 import { categoryColor } from "./palette";
 import { potLayerGeometry, type PotInterior } from "./geometry";
 
-/** The jar's inner cavity: layers are clipped to this shape. */
-const INTERIOR: PotInterior = { x: 52, y: 42, width: 96, height: 196 };
-const INTERIOR_PATH = "M 52 42 H 148 V 206 Q 148 238 116 238 H 84 Q 52 238 52 206 Z";
-const BODY_PATH = "M 44 34 H 156 V 210 Q 156 246 120 246 H 80 Q 44 246 44 210 Z";
+/**
+ * The jar's inner cavity: a plain rectangle that sits inside the body
+ * outline everywhere, so the layer bands need no clip path at all.
+ * (An SVG ``clip-path`` cannot cross a shadow boundary — the reference
+ * simply fails to resolve — and the layers must not need one.)
+ */
+const INTERIOR: PotInterior = { x: 52, y: 42, width: 96, height: 188 };
+const BODY_PATH = "M 44 34 H 156 V 230 Q 156 246 140 246 H 60 Q 44 246 44 230 Z";
 
 @customElement("hp-pot")
 export class HpPot extends LitElement {
@@ -46,9 +50,6 @@ export class HpPot extends LitElement {
   @property({ type: Number })
   paid = 0;
 
-  /** Unique per instance so clip paths never clash across screens. */
-  private readonly clipId = `hp-pot-${Math.random().toString(36).slice(2, 10)}`;
-
   override render(): TemplateResult {
     const visible = this.categories.filter((c) => c.total > 0);
     const layers = potLayerGeometry(
@@ -71,41 +72,38 @@ export class HpPot extends LitElement {
     return html`
       <svg viewBox="0 0 200 260" role="img" aria-label=${label}>
         <title>${label}</title>
-        <defs>
-          <clipPath id=${this.clipId}>
-            <path d=${INTERIOR_PATH}></path>
-          </clipPath>
-        </defs>
-        <g clip-path="url(#${this.clipId})">
-          ${rows.map(
-            (row) => html`
-              <g>
-                <title>
-                  ${row.category}: ${formatMoney(row.layer.paid)} paid of
-                  ${formatMoney(row.layer.total)}
-                </title>
-                <rect
-                  x=${INTERIOR.x}
-                  y=${row.layer.y}
-                  width=${INTERIOR.width}
-                  height=${row.layer.height}
-                  fill="none"
-                  stroke=${categoryColor(row.category)}
-                  stroke-width="1.5"
-                  stroke-dasharray="4 3"
-                ></rect>
-                <rect
-                  x=${INTERIOR.x}
-                  y=${row.layer.y}
-                  width=${row.layer.paidWidth}
-                  height=${row.layer.height}
-                  fill=${categoryColor(row.category)}
-                  opacity="0.85"
-                ></rect>
-              </g>
-            `,
-          )}
-        </g>
+        ${rows.map(
+          // ``svg`` (not ``html``): lit-html parses each nested
+          // template on its own, so an ``html`` fragment would put
+          // the <g>/<rect> in the XHTML namespace, where they render
+          // as invisible unknown elements.
+          (row) => svg`
+            <g>
+              <title>
+                ${row.category}: ${formatMoney(row.layer.paid)} paid of
+                ${formatMoney(row.layer.total)}
+              </title>
+              <rect
+                x=${INTERIOR.x}
+                y=${row.layer.y}
+                width=${INTERIOR.width}
+                height=${row.layer.height}
+                fill="none"
+                stroke=${categoryColor(row.category)}
+                stroke-width="1.5"
+                stroke-dasharray="4 3"
+              ></rect>
+              <rect
+                x=${INTERIOR.x}
+                y=${row.layer.y}
+                width=${row.layer.paidWidth}
+                height=${row.layer.height}
+                fill=${categoryColor(row.category)}
+                opacity="0.85"
+              ></rect>
+            </g>
+          `,
+        )}
         <path
           d=${BODY_PATH}
           fill="none"

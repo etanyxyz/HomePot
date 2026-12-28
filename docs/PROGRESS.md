@@ -519,3 +519,120 @@ The owner chose "run ha-mcp on the sandbox"; everything below follows from that 
   `(1,2)` → `(1,3)` in place with all Phase 4/5 data intact.
 - Journey data accumulated under run-tagged "Playwright …" goal names.
 - HA logs clean (only the standing custom-integration warning).
+
+## Phase 7 — Visuals: pot, charts, dark theme (done 2026-12-28)
+
+### What landed
+
+- **Backend (7a)**: the three read-only dashboard commands (plan §3):
+  `summary/household` — the pot: per-category totals with paid/unpaid
+  for a month plus the bills flagged "Needs review"; `summary/me` —
+  the caller's own plan §4 left-over figures (recurring income, own
+  share of recurring bills — an `amount` split scales to its monthly
+  share via own annual ÷ 12 — own planned goal contributions, and the
+  this-month view adding one-off income and one-off bill shares);
+  `summary/trends` — the last twelve months per category. All
+  `require_active_member`, no store schema change, no writes.
+  `services/entries.py` now raises a bill's `needs_review` flag when
+  an income split falls back to equal because nobody has income
+  (plan §4) and re-evaluates it on recalculation, so it clears once
+  income exists. 13 unit + 9 integration tests.
+- **Chart module (7b)**: `charts/palette.ts` (plan §5 tokens plus
+  3:1-contrast fills for both HA card backgrounds — raw honey fails on
+  white — contrast asserted in tests), `charts/geometry.ts` (pure
+  maths: pot layers, donut, stacked bars, member bars, Sankey
+  ribbons, projection line), `charts/pot.ts` (the jar) and
+  `charts/charts.ts` (donut, stacked bars, member bars, Sankey, ring,
+  projection). `screens/overview.ts` replaces the placeholder: pot +
+  figures + table view, due list with word badges, needs-review card,
+  goal rings, category donut, twelve-month trends with table view.
+  The store refetches the three summaries on every refresh (the pot
+  stays current wherever a paid tick lands) and Overview navigation
+  resets the month switcher to the current month.
+- **Screen charts (7c)**: My money gains the two labelled left-over
+  views (Budget with a Monthly/Yearly switch; This month with the
+  one-offs) from `summary/me` plus the Sankey — the client-side
+  left-over maths is gone and the server figures are authoritative;
+  Bills gains the month-at-a-glance donut and member-share bars
+  (skipped excluded, erased members shown as "Former member"); Goals
+  gains the progress ring and the projection line at the suggested
+  rate. `formatMoney` renders negatives as `-£500.00`, not `£-500.00`.
+
+### Decisions and deviations recorded this session
+
+- **No chart library** (plan deviation): hand-rolled SVG. The pot is
+  "own SVG" per plan §5 anyway, and six static charts do not justify
+  a dependency in the panel bundle. Every chart ships a `<details>`
+  table alternative plus `aria-label`/`<title>`; user-typed names go
+  through Lit text bindings only, never into markup.
+- **Fixed `viewBox` instead of `ResizeObserver`** (plan §5 deviation):
+  the geometry is resolution-independent, so there is nothing to
+  re-measure and the SVG scales with its element. The charts are
+  static drawings — no motion at all — so `prefers-reduced-motion` is
+  satisfied by construction.
+- **lit-html namespaces**: nested `html` templates parse in the HTML
+  context, so `<g>`/`<rect>` inside a `.map()` fragment became XHTML
+  unknown elements and rendered invisible (the jar was empty; probed
+  via `namespaceURI`). SVG fragments must use lit's `svg` tagged
+  template. happy-dom did not surface the bug — the browser journey
+  did.
+- **SVG `url(#id)` references do not cross shadow boundaries**: the
+  jar's clip path never resolved inside the shadow root. The final
+  design drops clipping entirely — the cavity is a rectangle that sits
+  inside the body outline, so the layer bands need no clip path (and
+  no light-DOM holder remains).
+- **Dark theme**: no theme-detection code. Chart fills are fixed hex
+  verified against both card backgrounds (grepped from the 2026.12.2
+  `hass_frontend` bundle: light `--card-background-color: #fff`, dark
+  `#1c1c1c`), text uses HA theme variables, so light, dark and custom
+  themes all work. The journey emulates the colour scheme and confirms
+  the frontend flips (`#fafafa` → `#111`).
+- **Member turn-off recalculation and the affected-lists confirm
+  dialog (plan §4 members) deferred**: bigger behaviour than a
+  phase-7 exit item; the `needs_review` wiring above is the part the
+  Overview needs. Recorded so phase 9's hardening pass picks it up or
+  a later session schedules it.
+- **Left over resolved**: `domain/summary.py` (`leftover_monthly`,
+  `leftover_this_month`) is now wired through `summary/me` and shown
+  on My money; the deferral from phase 4 is closed.
+
+### Test results (this session)
+
+- Pytest: **177 passed** (155 from phase 6 + 13 summary service unit
+  tests + 9 summary API integration tests), domain branch coverage
+  still **100%**. ruff + mypy strict clean.
+- Vitest: **124 passed** across 12 files (73 + 51 new: palette
+  contrast, chart geometry, overview/my-money/bills/goals screens);
+  ESLint, Prettier, tsc strict clean. Bundle 178,031 B (38,178
+  gzipped).
+- Sandbox browser journey (real Chromium, real HA, real WebSocket):
+  **27/27 checks** — the pot drawn and rising by exactly £50.00 on a
+  paid tick, the second-device pot update via subscribe with no
+  reload, due-list badges by word, rings and projection wording, the
+  Sankey including its shortfall flow, zero console/page errors.
+  Screenshot exit test: 46 images (5 screens × 4 sizes × 2 themes +
+  6 detail shots), all reviewed — detail in `docs/TESTING.md`.
+  Journey script: `/tmp/opencode/hp_phase7_journey.py` (never
+  committed).
+
+### Sandbox state after this session
+
+- Phase 7 build deployed to `/srv/ha-test-config/custom_components/homepot`
+  (sudo tar, chown 1000:1000), container restarted; HA logs clean.
+- Journey data accumulated under run-tagged "Playwright …" bill and
+  goal names; the screenshots' month (December 2026) holds the
+  resulting entries.
+
+## Next: phase 8 — Reminders and sensors (plan §6)
+
+Starting point for a fresh session: the backend carries everything
+through goals plus the three dashboard summaries, and the panel has
+all five screens with charts in both themes. Phase 8 adds the
+reminder scheduler (notify targets live on member records already),
+the published sensors (the `publish_sensors` setting exists in the
+store but nothing publishes) and keeps private data out of states and
+logs. Exit test: a reminder is received once; no private data in
+states or logs. Read `docs/PLAN.md` §6 first; `services/` and `api/`
+follow the phase 6/7 patterns, and
+`/tmp/opencode/hp_phase7_journey.py` is the journey harness to extend
+(or the phase 4 reminder probes in `/tmp/opencode/`).

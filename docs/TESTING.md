@@ -385,3 +385,93 @@ admin; browser journey).
    envelope; the sandbox store was rewound to `(1,2)` and re-migrated
    in place to prove the real path (members/bills/incomes/entries
    intact).
+
+## Phase 7 — Visuals (2026-12-28)
+
+### Automated (sandbox venv, HA 2026.12.2 test harness)
+
+- Pytest **177 passed** (155 + 22 new): summary service unit tests
+  (pot sums shares and paid, skipped excluded, review list sorted,
+  empty month, income + equal share, amount-split monthly scaling,
+  percent and income methods, ended/future bills excluded,
+  non-participant pays zero, planned goals incl. archived and
+  planless, one-offs this month, skipped entries excluded, trends
+  window and zeros) and summary API integration tests (active-member
+  and turned-off guards, month params + invalid-month validation,
+  household identical for every member, needs-review flag from the
+  income-split fallback, own-view figures per caller, trends window).
+- Domain branch coverage still **100%**; ruff + mypy strict clean.
+
+### Frontend (VM node:26-alpine container)
+
+- Vitest **124 passed / 12 files** (51 more than phase 6): palette
+  (every fill ≥3:1 on `#ffffff` and `#1c1c1c`, raw honey documented
+  as failing, deterministic category hash), chart geometry (arcs and
+  their full-turn null, donut splits, pot layer stacking and clamping,
+  stacked-bar scales, member bars, Sankey layout + ribbon paths,
+  projection scaling, month labels), overview screen (membership
+  guards, pot figures and remainder, empty state with next action,
+  needs-review card, due-list badges by word and sort order, one ring
+  per visible goal, table alternatives, error banner with retry),
+  my-money (both labelled views, Monthly/Yearly switch ×12, Sankey
+  flows, shortfall flow, section hidden until `summary/me` lands),
+  bills at-a-glance (donut + member bars from entries, skipped
+  excluded, erased members as "Former member", table view), goals
+  (ring fraction and caption, projection shown and hidden cases).
+- typecheck, ESLint, Prettier clean; bundle 178,031 B (38,178
+  gzipped).
+
+### Sandbox browser journey (real Chromium, real HA, real WebSocket)
+
+`/tmp/opencode/hp_phase7_journey.py` (never committed): **27 checks,
+all passing**, zero console/page errors —
+
+- Alex, phone: Overview is the landing screen with the pot drawn and
+  its "paid of … due" figures; the run bill is created through the
+  real form; the at-a-glance donut, member bars and table are present;
+  the paid tick shows as a word ("Paid ✓"); the pot rises by exactly
+  £50.00; rings, trends and donut all render.
+- Sam, desktop: My money shows the Budget and This month views, the
+  Sankey and the "nobody else can see these" disclaimer; a fresh goal
+  carries its ring and the projection wording (£105.00/month over
+  10 months); Sam parks on the Overview.
+- Second device: Alex pays Sam's share and Sam's *open* Overview pot
+  moves +£50.00 with no reload — the subscribe → refresh chain.
+- Settings reachable at every size (header options menu on narrow
+  layouts, as designed).
+
+### Screenshot exit test (plan phase 7)
+
+46 PNGs: 5 screens (Overview, Bills, Goals, My money, Settings) ×
+4 sizes (360×740, 390×844, 768×1024, 1440×900) × 2 themes (light and
+dark via the emulated colour scheme — the frontend flips
+`--primary-background-color` `#fafafa` → `#111`), plus 6 desktop
+detail shots of the chart sections that sit below the fold behind the
+long due list. Captured by the journey into `/tmp/opencode/hp-shots/`
+(never committed) and **every image reviewed**:
+
+- Found and fixed during review: pot layers invisible (lit-html put
+  the SVG fragments in the XHTML namespace — see PROGRESS.md); the
+  projection's "Target …" label clipped at the top of its viewBox;
+  Sankey right-hand labels clipped at the viewBox edge; screenshots
+  taken mid-scroll (the journey now resets every scrollable element
+  before capture); single-category donuts rendered full-card-width
+  (width capped); jar layer corners bleeding past the cavity curve
+  (clipping dropped for a rectangular cavity inside the body outline).
+- Verified after the fixes: layouts clean at all four sizes; the dark
+  theme legible everywhere (fills keep 3:1 on `#1c1c1c`, verified in
+  unit tests and by eye); badges and labels never signal by colour
+  alone; every chart has a table alternative; money uses tabular
+  figures and `-£` for negatives.
+
+### What the deploy caught (fixed before commit)
+
+1. **The pot rendered empty**: two stacked bugs — SVG fragments inside
+   `.map()` callbacks were created in the XHTML namespace (lit-html
+   parses each nested template on its own), and the jar's clip path
+   could not resolve across the shadow boundary. Probe scripts
+   (`namespaceURI`, `getBBox`, computed styles, light-DOM clip test)
+   isolated both; the shipped design needs no clip at all.
+2. **Label clipping** in the Sankey and the projection line, seen in
+   the first reviewed screenshots: viewBox widened to 560 and the
+   target label flipped below the line when the line sits at the top.

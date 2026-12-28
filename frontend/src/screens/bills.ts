@@ -259,6 +259,10 @@ export class ScreenBills extends LitElement {
       font-weight: 600;
       margin: 0 0 8px;
     }
+    .glance hp-donut {
+      max-width: 240px;
+      margin: 0 auto;
+    }
     .legend {
       list-style: none;
       margin: 12px 0 0;

@@ -15,7 +15,7 @@
  *   bindings — user-typed names are never injected into HTML.
  */
 
-import { LitElement, css, html, type TemplateResult } from "lit";
+import { LitElement, css, html, svg, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 
 import { shortMonthLabel } from "../dates";
@@ -89,7 +89,7 @@ export class HpDonut extends LitElement {
         <title>${label}</title>
         ${
           segments === null
-            ? html`<circle
+            ? svg`<circle
                 cx="60"
                 cy="60"
                 r="44"
@@ -101,7 +101,7 @@ export class HpDonut extends LitElement {
                 const span = segment.endDeg - segment.startDeg;
                 const color = this.colorFor(row.category);
                 return span >= 360
-                  ? html`<circle
+                  ? svg`<circle
                       cx="60"
                       cy="60"
                       r="44"
@@ -111,7 +111,7 @@ export class HpDonut extends LitElement {
                     >
                       <title>${this.segmentTitle(row)}</title>
                     </circle>`
-                  : html`<path
+                  : svg`<path
                       d=${arcStrokePath(60, 60, 44, segment.startDeg, segment.endDeg) ?? ""}
                       fill="none"
                       stroke=${color}
@@ -174,7 +174,7 @@ export class HpStackedBars extends LitElement {
             .filter((row) => row.value > 0)
             .map((row) => `${row.category} ${formatMoney(row.value)}`)
             .join(", ");
-          return html`
+          return svg`
             <g>
               <title>
                 ${month ? shortMonthLabel(month.year, month.month) : ""}:
@@ -182,7 +182,7 @@ export class HpStackedBars extends LitElement {
               </title>
               ${bar.segments.map(
                 (segment) =>
-                  html`<rect
+                  svg`<rect
                     x=${bar.x}
                     y=${segment.y}
                     width=${bar.width}
@@ -240,7 +240,7 @@ export class HpMemberBars extends LitElement {
       <svg viewBox=${`0 0 320 ${height}`} role="img" aria-label=${label}>
         <title>${label}</title>
         ${parts.map(
-          ({ bar, row }) => html`
+          ({ bar, row }) => svg`
             <g>
               <title>${row.label}: ${formatMoney(bar.value)}</title>
               <text x="92" y=${bar.y + bar.height / 2 + 4} text-anchor="end" font-size="11">
@@ -298,11 +298,11 @@ export class HpSankey extends LitElement {
         ? `Sankey chart: ${formatMoney(this.income)} of income into ${layout.rights.length} destinations.`
         : "Sankey chart: nothing flowing this month.";
     return html`
-      <svg viewBox="0 0 480 220" role="img" aria-label=${label}>
+      <svg viewBox="0 0 560 220" role="img" aria-label=${label}>
         <title>${label}</title>
         ${layout.ribbons.map(
           (ribbon, index) =>
-            html`<path
+            svg`<path
               d=${ribbon.path}
               fill=${this.outflows[index]?.colour ?? FILLS.glaze}
               opacity="0.45"
@@ -330,7 +330,7 @@ export class HpSankey extends LitElement {
         </text>
         ${layout.rights.map(
           (node, index) =>
-            html`<g>
+            svg`<g>
               <rect
                 x="364"
                 y=${node.y}
@@ -387,7 +387,7 @@ export class HpRing extends LitElement {
         ></circle>
         ${
           fraction >= 1
-            ? html`<circle
+            ? svg`<circle
                 cx="60"
                 cy="60"
                 r="48"
@@ -395,7 +395,7 @@ export class HpRing extends LitElement {
                 stroke=${this.colour}
                 stroke-width="10"
               ></circle>`
-            : html`<path
+            : svg`<path
                 d=${arc ?? ""}
                 fill="none"
                 stroke=${this.colour}
@@ -458,7 +458,12 @@ export class HpProjection extends LitElement {
           stroke-width="2.5"
           stroke-linejoin="round"
         ></polyline>
-        <text x="312" y=${geometry.targetY - 5} text-anchor="end" font-size="10">
+        <text
+          x="312"
+          y=${geometry.targetY - 5 < 10 ? geometry.targetY + 14 : geometry.targetY - 5}
+          text-anchor="end"
+          font-size="10"
+        >
           Target ${formatMoney(this.target)}
         </text>
       </svg>

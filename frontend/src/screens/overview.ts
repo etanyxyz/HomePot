@@ -58,6 +58,10 @@ export class ScreenOverview extends LitElement {
       border-radius: 12px;
       padding: 16px;
     }
+    .card hp-donut {
+      max-width: 280px;
+      margin: 0 auto;
+    }
     h2 {
       font-size: 1rem;
       font-weight: 600;
