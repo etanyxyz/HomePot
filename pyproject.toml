@@ -34,12 +34,18 @@ select = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "ANN"]
+# Tests assert against literal figures; magic numbers are the point there.
+"tests/**" = ["S101", "ANN", "PLR2004"]
 
 [tool.mypy]
 python_version = "3.14"
 strict = true
 files = ["custom_components/homepot", "tests"]
+# custom_components/ is intentionally not a package (HA convention), so the
+# same file is reachable under two module names unless mypy is told the
+# package base explicitly.
+explicit_package_bases = true
+mypy_path = "."
 
 [[tool.mypy.overrides]]
 # Home Assistant core ships partial types; our own modules stay strictly
@@ -57,3 +63,12 @@ asyncio_default_fixture_loop_scope = "function"
 addopts = "-p no:respx"
 pythonpath = ["."]
 testpaths = ["tests"]
+
+[tool.coverage.run]
+branch = true
+source = ["custom_components/homepot/domain"]
+
+[tool.coverage.report]
+# Plan §8 phase 2 exit: 100% branch coverage of domain/.
+fail_under = 100
+show_missing = true

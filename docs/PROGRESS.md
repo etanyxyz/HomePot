@@ -118,6 +118,28 @@ The owner chose "run ha-mcp on the sandbox"; everything below follows from that 
       green**; the HACS check fails only on the repo-level description/topics that
       only the owner can set (PAT gets 403) — pending owner action, not a code issue.
 
+## Phase 2 — Domain maths (done 2026-12-28)
+
+- `custom_components/homepot/domain/` written test-first: `models.py` (frequencies,
+  split methods, Share/SplitResult/GoalSuggestion), `money.py` (integer pence,
+  round-half-up, monthly averages), `recurrence.py` (anchor-based due dates with
+  month-end clamping), `splits.py` (largest-remainder division, validation,
+  income fallback + needs-review flag), `goals.py` (projection), `summary.py`
+  (left-over figures). Nothing in `domain/` imports Home Assistant (plan §2).
+- `tests/unit/test_domain_*.py`: every required case from plan §4 plus the
+  property test that shares always sum to the total. **45 tests pass.**
+- **Exit test met: 100% branch coverage of `domain/`** (coverage 7.18.0,
+  `fail_under = 100` in pyproject; CI enforces it).
+- Toolchain notes:
+  - `pytest-cov` was installed then **removed**: its `--cov` plugin path breaks the
+    pytest-homeassistant plugin import in this venv (dbus_fast/bleak annotation
+    clash); `coverage run -m pytest` + `coverage report` works and is what CI uses.
+  - `coverage==7.18.0` pinned (7.18.1 is 0 days old, rule 6).
+  - mypy needed `explicit_package_bases = true` + `mypy_path = "."` because
+    `custom_components/` is intentionally not a package (HA convention).
+  - ruff: tests ignore PLR2004 (literal figures are the point); docstrings use
+    ASCII maths (RUF002).
+
 ## Phase 1 — Walking skeleton release (done 2026-12-28)
 
 - Manifest + package version bumped to **0.1.0-beta.1**; CHANGELOG section added;

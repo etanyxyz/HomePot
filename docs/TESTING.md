@@ -87,3 +87,17 @@ Passwords live only in `/home/etany/.homepot-test-users.json` on the VM
   `v0.1.0-beta.1`) after removing the hand-copied folder: installed manifest
   version 0.1.0-beta.1, config entry `loaded` after restart, static bundle 200,
   Playwright browser check green, HA logs clean.
+
+## Phase 2 — Domain maths (2026-12-28)
+
+- Environment: same VM venv plus `coverage==7.18.0`; `pytest-cov` removed after
+  its `--cov` plugin path proved incompatible with the pytest-homeassistant
+  plugin import in this venv (dbus_fast/bleak annotation clash at plugin load;
+  plain `pytest` and `coverage run -m pytest` both load it fine).
+- `pytest tests/unit -q` → **45 passed** (5 manifest/skeleton tests + 40 domain
+  tests covering every required case of plan §4 and the shares-sum property).
+- `coverage run -m pytest tests/unit -q && coverage report` →
+  **domain/: 100% statement and branch coverage** (141 statements, 38 branches,
+  0 missing); `fail_under = 100` passes, so CI enforces it.
+- `mypy` strict → no issues in 16 source files; `ruff check` / `ruff format
+  --check` → clean.
