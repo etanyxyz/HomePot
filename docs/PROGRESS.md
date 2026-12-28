@@ -96,17 +96,46 @@ The owner chose "run ha-mcp on the sandbox"; everything below follows from that 
   via that exchange and was left in place (reversible per its own docstring).
 - `/api/config` works; `/api/config/` (trailing slash) 404s on 2026.12.
 
-### Remaining Phase 0 work
+### Remaining Phase 0 work — DONE 2026-12-28 (same session), details in docs/TESTING.md
 
-- [ ] Repo skeleton per plan §2 (pyproject.toml, hacs.json, `custom_components/homepot/` package,
-      `frontend/` scaffold, `tests/`, `.github/workflows/`)
-- [ ] CI: `validate.yml` (hassfest + hacs action), `test.yml` (lint/type/pytest/vitest + www build
-      check), `release.yml` (tag must match manifest version)
-- [ ] `homepot` manifest + config flow (single_config_entry) + panel/static-path registration per §3
-- [ ] Empty Lit panel built to committed `www/homepot-panel.js`; brand icon — original pot artwork
-      (256 + 512 px)
-- [ ] Create test users `hp_admin`, `hp_alex`, `hp_sam`, `hp_guest` (never enabled)
-- [ ] **Exit test: panel opens in the sandbox; CI green**
+- [x] Repo skeleton per plan §2 (pyproject.toml, hacs.json, `custom_components/homepot/`
+      package, `frontend/` scaffold, `tests/`, `.github/workflows/`)
+- [x] CI: `validate.yml` (hassfest + hacs action), `test.yml` (lint/type/pytest/vitest +
+      www build check), `release.yml` (tag must match manifest version)
+- [x] `homepot` manifest + config flow (single_config_entry) + panel/static-path
+      registration per §3 — verified against the 2026.12.2 source:
+      `panel_custom.async_register_panel`, `frontend.async_remove_panel`,
+      `StaticPathConfig(url_path, path, cache_headers)` all match the plan
+- [x] Empty Lit panel built to committed `www/homepot-panel.js` (20.68 kB, 7.08 kB gzip);
+      brand icon — original pot artwork (`brand/icon.svg` source + 256/512 PNGs)
+- [x] Test users `hp_admin`, `hp_alex`, `hp_sam`, `hp_guest` created via the supported
+      `config/auth/create` WS command (local-only; passwords outside the repo)
+- [x] **Exit test part 1: panel opens in the sandbox** — proven with Playwright/Chromium
+      on the VM (login as hp_admin → /homepot renders; sidebar entry present);
+      screenshots in `docs/screenshots/`
+- [ ] **Exit test part 2: CI green** — first run pending on the phase 0 push
+
+### Pins and deviations recorded this session
+
+| Thing | Pinned | Why |
+|---|---|---|
+| HA (sandbox) | 2026.12.2 | latest ≥14 days old; matches production; ≥ ha-mcp floor |
+| pytest-homeassistant | 2026.12.2 | same version as sandbox HA (plan check 5) |
+| habluetooth | 7.2.1 | loose transitive dep; newer removes an attribute the plugin fixture patches — pinned to the HA runtime's version |
+| pytest | 9.2.0 | ≥14 days |
+| ruff / mypy | 0.17.7 / 2.4.1 | ≥14 days |
+| lit / vite / vitest | 3.3.3 / 8.4.2 / 5.1.2 | ≥14 days (vite 8.4.6 is 3 days old) |
+| typescript | 6.0.3 | TS7 not supported by typescript-eslint 8.75.0 (`<6.1.0`); plan says use newest supported |
+| eslint / @eslint/js | 9.39.5 / 9.39.5 | paired release ≥14 days (eslint 10's @eslint/js companion is <14 days) |
+| typescript-eslint / prettier | 8.75.0 / 3.10.2 | ≥14 days |
+| CI actions | checkout v7.0.1, setup-python v7.1.0, setup-node v7.2.0, hassfest 2026.11.0, hacs/action 22.5.0 | ≥14 days (hacs/action's newest stable) |
+| ha-mcp (sandbox) | v10.0.0 | documented deviation above — it is the only version the Marketplace catalog can install |
+
+### Pending owner items (non-blocking)
+
+- Repo metadata: the PAT in `~/.git-credentials` lacks the scope to set the repo
+  description/topics via the API (403). Owner can set in the GitHub UI:
+  description + topics `home-assistant`, `finance`, `budget` (Issues already on).
 
 ### Owner actions needed
 

@@ -1,0 +1,29 @@
+{
+  "name": "homepot-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "HomePot sidebar panel. Builds to custom_components/homepot/www/homepot-panel.js",
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --check .",
+    "format:fix": "prettier --write .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "lit": "3.3.3"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "eslint": "9.39.5",
+    "globals": "17.15.0",
+    "happy-dom": "21.0.4",
+    "prettier": "3.10.2",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}

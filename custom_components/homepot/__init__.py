@@ -1,0 +1,62 @@
+"""The HomePot integration: household finance manager with a sidebar panel."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, Final
+
+from homeassistant.components import frontend, panel_custom
+from homeassistant.components.http import StaticPathConfig
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+
+from .const import (
+    PANEL_ICON,
+    PANEL_TITLE,
+    PANEL_URL_PATH,
+    PANEL_WEB_COMPONENT,
+    STATIC_URL_PATH,
+)
+
+_MANIFEST: Final[dict[str, Any]] = json.loads(
+    (Path(__file__).parent / "manifest.json").read_text(encoding="utf-8")
+)
+VERSION: Final[str] = _MANIFEST["version"]
+
+PLATFORMS: list[str] = []
+
+
+async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
+    """Set up HomePot: serve the built panel from ``www/`` (plan §3)."""
+    await hass.http.async_register_static_paths(
+        [
+            StaticPathConfig(
+                STATIC_URL_PATH,
+                str(Path(__file__).parent / "www"),
+                False,  # cache_headers=False; the ?v= query busts caching
+            )
+        ]
+    )
+    return True
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Set up a HomePot entry: register the sidebar panel."""
+    await panel_custom.async_register_panel(
+        hass,
+        frontend_url_path=PANEL_URL_PATH,
+        webcomponent_name=PANEL_WEB_COMPONENT,
+        sidebar_title=PANEL_TITLE,
+        sidebar_icon=PANEL_ICON,
+        require_admin=False,
+        embed_iframe=False,
+        module_url=f"{STATIC_URL_PATH}/homepot-panel.js?v={VERSION}",
+    )
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Unload a HomePot entry: remove the sidebar panel."""
+    frontend.async_remove_panel(hass, PANEL_URL_PATH)
+    return True

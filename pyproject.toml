@@ -1,0 +1,59 @@
+# HomePot — project and tooling configuration.
+#
+# The integration itself has no third-party Python requirements (plan §2).
+# Every tool version below is pinned per plan Phase 0 check 6: releases
+# younger than 14 days are skipped. Pins recorded in docs/PROGRESS.md.
+
+[project]
+name = "homepot"
+version = "0.1.0"
+description = "Household finance manager for Home Assistant"
+requires-python = ">=3.14"
+dependencies = []
+
+[tool.ruff]
+target-version = "py314"
+line-length = 88
+extend-exclude = ["frontend", "custom_components/homepot/www"]
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # pyflakes
+    "I",    # isort
+    "N",    # pep8-naming
+    "UP",   # pyupgrade
+    "B",    # flake8-bugbear
+    "SIM",  # flake8-simplify
+    "ANN",  # flake8-annotations
+    "RET",  # flake8-return
+    "S",    # flake8-bandit
+    "PL",   # pylint
+    "RUF",  # ruff specific
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "ANN"]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+files = ["custom_components/homepot", "tests"]
+
+[[tool.mypy.overrides]]
+# Home Assistant core ships partial types; our own modules stay strictly
+# typed, boundary imports of homeassistant.* are tolerated until HA's
+# inline typing is complete.
+module = ["homeassistant.*", "pytest_homeassistant.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+# Configuration per the official testing guide:
+# https://contributors.home-assistant.io/marketplace/guides/testing/
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+# Let Home Assistant install its httpx alias before respx is imported.
+addopts = "-p no:respx"
+pythonpath = ["."]
+testpaths = ["tests"]

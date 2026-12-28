@@ -1,0 +1,61 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  python:
+    name: Python (ruff, mypy, pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.14"
+          cache: pip
+      - name: Install pinned tooling
+        run: |
+          python -m pip install --upgrade pip
+          pip install ruff==0.17.7 mypy==2.4.1 pytest==9.2.0 pytest-homeassistant==2026.12.2
+          # habluetooth is only loosely constrained by pytest-homeassistant;
+          # pin it to the version the HA 2026.12.2 runtime ships, or the
+          # plugin's bluetooth fixture breaks against newer releases.
+          pip install habluetooth==7.2.1
+      - name: Ruff lint
+        run: ruff check .
+      - name: Ruff format
+        run: ruff format --check .
+      - name: Mypy
+        run: mypy
+      - name: Pytest
+        run: pytest tests/unit -q
+
+  frontend:
+    name: Frontend (lint, types, tests, build check)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: ESLint
+        run: npm run lint
+      - name: Prettier
+        run: npm run format
+      - name: TypeScript
+        run: npm run typecheck
+      - name: Vitest
+        run: npm test
+      - name: Committed www matches a fresh build
+        run: |
+          npm run build
+          diff -r dist ../custom_components/homepot/www

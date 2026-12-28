@@ -1,0 +1,19 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "HomePot",
+        "description": "Set up HomePot, the household finance manager for this Home Assistant instance."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "HomePot supports a single configuration and one is already set up.",
+      "already_configured": "HomePot is already configured."
+    }
+  },
+  "exceptions": {
+    "no_such_method": {
+      "message": "HomePot could not complete the request."
+    }
+  }
+}

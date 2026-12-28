@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node / frontend builds (the panel bundle in custom_components/homepot/www
+# IS committed; frontend/dist is not)
+node_modules/
+frontend/dist/
+
+# OS / editors
+.DS_Store

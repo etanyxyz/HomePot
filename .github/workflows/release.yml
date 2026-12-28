@@ -1,0 +1,22 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  version-check:
+    name: Tag matches manifest version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Verify the tag equals the manifest version
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          version=$(python3 -c "import json; print(json.load(open('custom_components/homepot/manifest.json'))['version'])")
+          if [ "$tag" != "$version" ]; then
+            echo "::error::Tag v$tag does not match manifest version $version"
+            exit 1
+          fi
+          echo "Tag v$tag matches manifest version $version"
+      # Full GitHub release creation is added in phase 1 (plan §7).
