@@ -14,10 +14,13 @@ import type {
   Contribution,
   Entry,
   Goal,
+  HouseholdPot,
   Income,
+  MySummary,
   RosterMember,
   SessionInfo,
   Split,
+  TrendsSummary,
 } from "./types";
 
 /** The slice of HA's ``hass`` object the panel uses (plan §5: stable API only). */
@@ -289,5 +292,22 @@ export class HomePotApi {
     return this.call("homepot/goals/contributions/delete", {
       contribution_id: contributionId,
     });
+  }
+
+  // --- Dashboard summaries -------------------------------------------------
+
+  /** The pot for the current month (plan §3 Dashboard group). */
+  summaryHousehold(): Promise<HouseholdPot> {
+    return this.call("homepot/summary/household");
+  }
+
+  /** The caller's own left-over figures (own view only). */
+  summaryMe(): Promise<MySummary> {
+    return this.call("homepot/summary/me");
+  }
+
+  /** Bill totals per category for the last twelve months. */
+  summaryTrends(): Promise<TrendsSummary> {
+    return this.call("homepot/summary/trends");
   }
 }

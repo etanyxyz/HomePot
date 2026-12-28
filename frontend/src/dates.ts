@@ -16,3 +16,24 @@ export function daysFromNowIso(days: number): string {
   const day = String(later.getDate()).padStart(2, "0");
   return `${later.getFullYear()}-${month}-${day}`;
 }
+
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const;
+
+/** ``Mar 2027`` for chart axes and labels (deterministic, locale-free).
+ * ``month`` is 1-12, as the API sends it. */
+export function shortMonthLabel(year: number, month: number): string {
+  return `${MONTHS[month - 1]} ${year}`;
+}

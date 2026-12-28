@@ -8,7 +8,18 @@
  */
 
 import { HomePotApi, type PanelHass } from "./api";
-import type { Bill, Contribution, Entry, Goal, Income, RosterMember, SessionInfo } from "./types";
+import type {
+  Bill,
+  Contribution,
+  Entry,
+  Goal,
+  HouseholdPot,
+  Income,
+  MySummary,
+  RosterMember,
+  SessionInfo,
+  TrendMonth,
+} from "./types";
 
 /** What the store knows right now. */
 export interface HomePotState {
@@ -22,6 +33,12 @@ export interface HomePotState {
   /** Visible goals (joint + own personal) and their contributions. */
   goals: Goal[];
   contributions: Contribution[];
+  /** The household pot for the current month (Overview). */
+  pot: HouseholdPot | null;
+  /** The caller's own left-over figures (My money). */
+  me: MySummary | null;
+  /** The last twelve months of bill totals (Overview trends). */
+  trends: TrendMonth[];
   month: { year: number; month: number };
   loading: boolean;
   /** Set when a load failed; screens show it with a retry. */
@@ -45,6 +62,9 @@ export class HomePotStore {
     entries: [],
     goals: [],
     contributions: [],
+    pot: null,
+    me: null,
+    trends: [],
     month: currentMonth(),
     loading: true,
     error: null,
@@ -102,16 +122,30 @@ export class HomePotStore {
    * subscription's area name ("members", "bills", "incomes",
    * "entries", "goals") or "all". Private data only ever arrives from
    * the caller's own commands, never from these public listings.
+   *
+   * The three dashboard summaries refetch on *every* refresh: the pot
+   * must stay current wherever a paid tick lands (plan §9 journey #5),
+   * and they are cheap read-only aggregates.
    */
   async refresh(area: string): Promise<void> {
     const seq = ++this.loadSeq;
     this.patch({ loading: true, error: null });
     try {
-      const session = await this.api.sessionGet();
+      const [session, pot, me, trends] = await Promise.all([
+        this.api.sessionGet(),
+        this.api.summaryHousehold(),
+        this.api.summaryMe(),
+        this.api.summaryTrends(),
+      ]);
       if (seq !== this.loadSeq) {
         return; // a newer refresh superseded this one
       }
-      const changes: Partial<HomePotState> = { session };
+      const changes: Partial<HomePotState> = {
+        session,
+        pot,
+        me,
+        trends: trends.months,
+      };
       const wantsRoster =
         area === "all" || area === "members" || area === "bills" || area === "goals";
       const wantsBills = area === "all" || area === "bills";
@@ -189,6 +223,11 @@ export class HomePotStore {
    */
   refreshForScreen(screen: string): Promise<void> {
     switch (screen) {
+      case "overview":
+        // The pot and the due list are always the *current* month, so
+        // leaving a past month in the Bills switcher must not leak here.
+        this.patch({ month: currentMonth() });
+        return this.refresh("all");
       case "bills":
       case "bill-edit":
         return this.refresh("bills");

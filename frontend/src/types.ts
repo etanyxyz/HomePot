@@ -144,6 +144,63 @@ export interface Contribution {
   note: string;
 }
 
+/** One category row of the household pot (summary/household). */
+export interface PotCategory {
+  category: string;
+  total: number;
+  paid: number;
+}
+
+/** A bill flagged "Needs review" (plan §4: income-split fallback). */
+export interface ReviewBill {
+  id: string;
+  name: string;
+}
+
+/** The Overview pot for one month (summary/household). */
+export interface HouseholdPot {
+  year: number;
+  month: number;
+  categories: PotCategory[];
+  total: number;
+  paid: number;
+  needs_review: ReviewBill[];
+}
+
+/** The caller's own left-over figures (summary/me, plan §4). */
+export interface MySummary {
+  year: number;
+  month: number;
+  /** Recurring income, averaged per month (pence). */
+  income_monthly: number;
+  /** Own monthly share of the recurring bills (pence). */
+  recurring_bill_share: number;
+  /** Own monthly planned goal contributions (pence). */
+  planned_goals: number;
+  /** income_monthly - recurring_bill_share - planned_goals. */
+  leftover_monthly: number;
+  /** Own one-off incomes anchored this month (pence). */
+  one_off_income: number;
+  /** Own shares of this month's one-off bills (pence). */
+  one_off_bill_share: number;
+  /** The this-month view: adds the one-off figures. */
+  leftover_this_month: number;
+}
+
+/** One month of bill totals (summary/trends). */
+export interface TrendMonth {
+  year: number;
+  month: number;
+  total: number;
+  /** category → pence, largest first. */
+  by_category: Record<string, number>;
+}
+
+/** The last twelve months of bill totals (summary/trends). */
+export interface TrendsSummary {
+  months: TrendMonth[];
+}
+
 /** The error codes the API uses (plan §3). */
 export type ApiErrorCode =
   | "not_loaded"

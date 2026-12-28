@@ -23,7 +23,7 @@ import "./screens/bills";
 import "./screens/bill-edit";
 import "./screens/goals";
 import "./screens/my-money";
-import "./screens/placeholder";
+import "./screens/overview";
 import "./screens/settings";
 
 /** Screen titles for the header. */
@@ -424,7 +424,7 @@ export class HomePotPanel extends LitElement {
       case "goals":
         return html`<screen-goals .ctx=${ctx}></screen-goals>`;
       case "overview":
-        return html`<screen-placeholder></screen-placeholder>`;
+        return html`<screen-overview .ctx=${ctx}></screen-overview>`;
       case "not-found":
         return html`<p>
           That page does not exist.
