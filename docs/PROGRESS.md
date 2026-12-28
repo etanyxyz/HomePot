@@ -113,7 +113,39 @@ The owner chose "run ha-mcp on the sandbox"; everything below follows from that 
 - [x] **Exit test part 1: panel opens in the sandbox** — proven with Playwright/Chromium
       on the VM (login as hp_admin → /homepot renders; sidebar entry present);
       screenshots in `docs/screenshots/`
-- [ ] **Exit test part 2: CI green** — first run pending on the phase 0 push
+- [x] **Exit test part 2: CI green** — `Test` workflow fully green (ruff, format, mypy,
+      pytest, eslint, prettier, tsc, vitest, www-build-diff). `Validate`: **hassfest
+      green**; the HACS check fails only on the repo-level description/topics that
+      only the owner can set (PAT gets 403) — pending owner action, not a code issue.
+
+## Phase 1 — Walking skeleton release (done 2026-12-28)
+
+- Manifest + package version bumped to **0.1.0-beta.1**; CHANGELOG section added;
+  `test_versions_are_consistent` no longer pins a literal version.
+- `release.yml` now publishes a **full GitHub release** on tag push (plan §7):
+  verifies tag == manifest version, extracts release notes from CHANGELOG,
+  marks beta/alpha/rc tags as pre-releases. First release `v0.1.0-beta.1`
+  published as a pre-release (no ZIP asset needed: the built panel bundle is
+  committed in the repo, so the Marketplace installs from repository files).
+  - Note: the first release's notes fell back to a generic string (the CHANGELOG
+    regex missed the `- date` suffix in the section header); the workflow regex is
+    fixed and the published release body was patched via the API.
+- **Marketplace install test (exit test):** hand-copied `custom_components/homepot`
+  removed from the sandbox config first (plan §7 dev loop). Repo added as a custom
+  repository through `marketplace/repositories/add` (the same backend command the
+  "Add from link" UI calls), then installed with
+  `marketplace/repository/install` at version `v0.1.0-beta.1`.
+  - The installed folder carries manifest version 0.1.0-beta.1; after restart the
+    config entry is `loaded` from the Marketplace copy; `/homepot_static/homepot-panel.js`
+    serves 200; Playwright re-check passes; HA logs clean.
+- Marketplace mechanics learned (recorded for later phases):
+  - Custom repository ids in the Marketplace are the **numeric GitHub repo id**
+    (`1514956419` here); `repository/info` lookups by `owner/repo` are case-sensitive.
+  - WebSocket message ids must **increase monotonically** per connection; reusing an
+    in-flight id is rejected with `id_reuse`.
+  - With only a pre-release published, `available_version` falls back to the default
+    branch commit hash; installing a pre-release requires passing `version`
+    explicitly (the UI equivalent is the version picker / "Include pre-releases").
 
 ### Pins and deviations recorded this session
 

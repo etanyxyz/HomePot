@@ -32,7 +32,7 @@ jobs:
           tag = os.environ["TAG"].removeprefix("v")
           text = open("CHANGELOG.md", encoding="utf-8").read()
           match = re.search(
-              rf"^## \[{re.escape(tag)}\]\n(.*?)(?=^## \[|\Z)", text, re.M | re.S
+              rf"^## \[{re.escape(tag)}\][^\n]*\n(.*?)(?=^## \[|\Z)", text, re.M | re.S
           )
           body = match.group(1).strip() if match else f"HomePot {tag}"
           with open("notes.md", "w", encoding="utf-8") as fh:

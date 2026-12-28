@@ -71,6 +71,19 @@ Passwords live only in `/home/etany/.homepot-test-users.json` on the VM
 
 ### CI
 
-First run of `validate.yml` (hassfest + hacs action) and `test.yml`
-(ruff/format/mypy/pytest + eslint/prettier/tsc/vitest/build-diff) on the push
-of the phase 0 skeleton — results appended below once the run finishes.
+- Run of `2f0e81b`: Test **failure** (www diff: `www/.gitkeep` made `diff -r` see an
+  extra file), Validate **failure** (manifest key order; `brand/icon.svg` rejected by
+  hassfest; HACS repo metadata).
+- Run of `3e1773e`: Test **success**; Validate: hassfest **success**, HACS still
+  failing on repo description/topics (owner action).
+- Run of `f3a97d1` (manifest key-order fix + regression test): Test **success**,
+  Validate: hassfest **success**, HACS blocked on owner metadata only.
+- `release.yml` run for tag `v0.1.0-beta.1`: **success**; release published as a
+  pre-release; body patched with the CHANGELOG section.
+
+### Marketplace install verification (phase 1)
+
+- `marketplace/repositories/add` + `marketplace/repository/install` (version
+  `v0.1.0-beta.1`) after removing the hand-copied folder: installed manifest
+  version 0.1.0-beta.1, config entry `loaded` after restart, static bundle 200,
+  Playwright browser check green, HA logs clean.
