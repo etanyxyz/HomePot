@@ -174,15 +174,32 @@ describe("screen-goals", () => {
     expect(button(el, "Add your first goal")).toBeDefined();
   });
 
-  it("renders a goal card with progress, badge and suggestion", async () => {
+  it("renders a goal card with progress ring, badge and suggestion", async () => {
     const { el } = await screen([goal()]);
     expect(text(el)).toContain("Trip");
     expect(text(el)).toContain("Personal");
     expect(text(el)).toContain("£400.00 of £1,000.00");
     expect(text(el)).toContain("Suggested £60.00/month");
     expect(text(el)).toContain("December 2027");
-    const bar = el.shadowRoot!.querySelector('[role="img"]');
-    expect(bar?.getAttribute("aria-label")).toContain("40%");
+    const ring = el.shadowRoot!.querySelector("hp-ring");
+    expect(ring).not.toBeNull();
+    const ringProps = ring as unknown as { fraction: number; caption: string };
+    expect(ringProps.fraction).toBeCloseTo(0.4, 5);
+    expect(ringProps.caption).toBe("40%");
+  });
+
+  it("projects a goal that is neither reached nor overdue", async () => {
+    const { el } = await screen([goal({ target_date: "2099-12-01" })]);
+    expect(text(el)).toContain("Projection at the suggested");
+    expect(el.shadowRoot!.querySelector("hp-projection")).not.toBeNull();
+  });
+
+  it("hides the projection once reached or overdue", async () => {
+    const { el } = await screen([
+      goal({ id: "g1", name: "Done", saved: 200_000, suggested_monthly: 0 }),
+      goal({ id: "g2", name: "Late", overdue: true, suggested_monthly: 0 }),
+    ]);
+    expect(el.shadowRoot!.querySelector("hp-projection")).toBeNull();
   });
 
   it("marks an overdue goal and a reached goal", async () => {

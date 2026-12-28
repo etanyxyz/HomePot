@@ -911,19 +911,38 @@ var Ue = class {
 	memberColour(e) {
 		return this.state.roster.find((t) => t.id === e)?.colour ?? "#888888";
 	}
-};
+}, F = {
+	glaze: "#2A7D99",
+	teal: "#2A9D8F",
+	honey: "#C77F1A",
+	berry: "#B4436C",
+	plum: "#7C69B0",
+	moss: "#6F8F3F"
+}, We = [
+	F.glaze,
+	F.teal,
+	F.honey,
+	F.berry,
+	F.plum,
+	F.moss
+];
+function I(e) {
+	let t = 0x811c9dc5;
+	for (let n of e.toLowerCase()) t ^= n.codePointAt(0), t = Math.imul(t, 16777619);
+	return We[Math.abs(t) % We.length] ?? F.glaze;
+}
 // src/dates.ts
-function F() {
+function L() {
 	let e = /* @__PURE__ */ new Date(), t = String(e.getMonth() + 1).padStart(2, "0"), n = String(e.getDate()).padStart(2, "0");
 	return `${e.getFullYear()}-${t}-${n}`;
 }
-function We(e) {
+function Ge(e) {
 	let t = /* @__PURE__ */ new Date();
 	t.setDate(t.getDate() + e);
 	let n = String(t.getMonth() + 1).padStart(2, "0"), r = String(t.getDate()).padStart(2, "0");
 	return `${t.getFullYear()}-${n}-${r}`;
 }
-var Ge = [
+var Ke = [
 	"Jan",
 	"Feb",
 	"Mar",
@@ -937,11 +956,11 @@ var Ge = [
 	"Nov",
 	"Dec"
 ];
-function Ke(e, t) {
-	return `${Ge[t - 1]} ${e}`;
+function qe(e, t) {
+	return `${Ke[t - 1]} ${e}`;
 }
 // src/types.ts
-var qe = [
+var Je = [
 	{
 		name: "weekly",
 		label: "Weekly",
@@ -974,49 +993,505 @@ var qe = [
 	}
 ];
 // src/money.ts
-function Je(e) {
+function Ye(e) {
 	if (e === null) return 0;
-	let t = qe.find((t) => t.name === e);
+	let t = Je.find((t) => t.name === e);
 	return t ? t.perYear : 0;
 }
-function Ye(e) {
+function Xe(e) {
 	let t = e.trim().replace(/^[£$€]\s*/, "").replace(/ /g, ",");
 	if (!/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(t) && !/^\d+(\.\d{1,2})?$/.test(t)) return null;
 	let [n, r = ""] = t.replace(/,/g, "").split("."), i = Number(n) * 100 + Number(r.padEnd(2, "0"));
 	return Number.isSafeInteger(i) ? i : null;
 }
-function Xe(e) {
+function Ze(e) {
 	let t = e < 0 ? "-" : "", n = Math.abs(Math.trunc(e));
 	return `${t}${Math.floor(n / 100).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${(n % 100).toString().padStart(2, "0")}`;
 }
-function I(e) {
-	return `£${Xe(e)}`;
+function R(e) {
+	return `${e < 0 ? "-" : ""}£${Ze(Math.abs(Math.trunc(e)))}`;
 }
-function Ze(e, t) {
+function Qe(e, t) {
 	if (t <= 0) throw RangeError("denominator must be positive");
 	let n = Math.floor(e / t);
 	return (e - n * t) * 2 >= t ? n + 1 : n;
 }
-function Qe(e, t) {
-	return e * Je(t);
-}
 function $e(e, t) {
-	return t === null ? null : Ze(Qe(e, t), 12);
+	return e * Ye(t);
 }
 function et(e, t) {
+	return t === null ? null : Qe($e(e, t), 12);
+}
+function tt(e, t) {
 	if (e === null || t === null) return "";
-	let n = $e(e, t), r = Qe(e, t);
-	return n === null ? "" : `≈ ${I(n)}/month · ${I(r)}/year`;
+	let n = et(e, t), r = $e(e, t);
+	return n === null ? "" : `≈ ${R(n)}/month · ${R(r)}/year`;
+}
+// src/charts/geometry.ts
+function nt(e, t, n, r) {
+	let i = r * Math.PI / 180;
+	return {
+		x: e + n * Math.sin(i),
+		y: t - n * Math.cos(i)
+	};
+}
+function rt(e, t, n, r, i) {
+	let a = i - r;
+	if (a >= 360) return null;
+	let o = nt(e, t, n, r), s = nt(e, t, n, i), c = +(a > 180);
+	return `M ${z(o.x)} ${z(o.y)} A ${n} ${n} 0 ${c} 1 ${z(s.x)} ${z(s.y)}`;
+}
+function z(e) {
+	return Math.round(e * 100) / 100;
+}
+function it(e) {
+	let t = e.reduce((e, t) => e + Math.max(0, t), 0);
+	if (t <= 0) return null;
+	let n = 0;
+	return e.filter((e) => e > 0).map((e) => {
+		let r = e / t, i = n;
+		return n += r * 360, {
+			fraction: r,
+			startDeg: i,
+			endDeg: n
+		};
+	});
+}
+function at(e, t) {
+	let n = e.filter((e) => e.total > 0), r = n.reduce((e, t) => e + t.total, 0);
+	if (r <= 0 || n.length === 0) return [];
+	let i = [], a = t.y + t.height;
+	for (let e of n) {
+		let n = e.total / r * t.height;
+		a -= n;
+		let o = e.total > 0 ? Math.min(1, Math.max(0, e.paid / e.total)) : 0;
+		i.push({
+			y: a,
+			height: n,
+			paidWidth: o * t.width,
+			total: e.total,
+			paid: e.paid
+		});
+	}
+	return i;
+}
+function ot(e, t, n) {
+	if (e.length === 0) return [];
+	let r = Math.max(1, ...e.map((e) => t.reduce((t, n) => t + (e.by_category[n] ?? 0), 0))), i = n.width / e.length, a = i * .7;
+	return e.map((e, o) => {
+		let s = n.x + o * i + (i - a) / 2, c = n.y + n.height, l = [];
+		for (let i of t) {
+			let t = e.by_category[i] ?? 0;
+			if (t <= 0) continue;
+			let a = t / r * n.height;
+			c -= a, l.push({
+				category: i,
+				y: c,
+				height: a,
+				value: t
+			});
+		}
+		return {
+			x: s,
+			width: a,
+			segments: l
+		};
+	});
+}
+function st(e, t) {
+	if (e.length === 0) return [];
+	let n = Math.max(1, ...e), r = t.height / e.length, i = r * .7;
+	return e.map((e, a) => ({
+		y: t.y + a * r + (r - i) / 2,
+		height: i,
+		width: Math.max(0, e) / n * t.width,
+		value: e
+	}));
+}
+function ct(e, t, n, r, i) {
+	let a = (e + n) / 2;
+	return [
+		`M ${z(e)} ${z(t)}`,
+		`C ${z(a)} ${z(t)}, ${z(a)} ${z(r)}, ${z(n)} ${z(r)}`,
+		`L ${z(n)} ${z(r + i)}`,
+		`C ${z(a)} ${z(r + i)}, ${z(a)} ${z(t + i)}, ${z(e)} ${z(t + i)}`,
+		"Z"
+	].join(" ");
+}
+function lt(e, t, n, r, i) {
+	let a = t.filter((e) => e.value > 0), o = a.reduce((e, t) => e + t.value, 0), s = Math.max(0, a.length - 1) * i, c = (n.height - s) / Math.max(1, Math.max(e, o)), l = Math.max(0, e) * c, u = {
+		y: n.y,
+		height: l
+	}, d = n.y, ee = [], te = 0, ne = [], f = n.x + r, re = n.x + n.width - r;
+	for (let e of a) {
+		let t = e.value * c, r = e.value * c;
+		ee.push({
+			label: e.label,
+			value: e.value,
+			y: d,
+			height: t
+		}), ne.push({
+			path: ct(f, n.y + te, re, d, r),
+			value: e.value
+		}), te += r, d += t + i;
+	}
+	return {
+		left: u,
+		rights: ee,
+		ribbons: ne
+	};
+}
+function ut(e, t, n, r, i) {
+	let a = Math.max(1, Math.round(r)), o = Math.max(t, e + n * a, 1), s = [];
+	for (let t = 0; t <= a; t += 1) {
+		let r = e + n * t;
+		s.push({
+			x: i.x + t / a * i.width,
+			y: i.y + i.height * (1 - Math.min(r, o) / o)
+		});
+	}
+	return {
+		points: s,
+		targetY: i.y + i.height * (1 - t / o)
+	};
+}
+function dt(e) {
+	return e.map((e) => `${z(e.x)},${z(e.y)}`).join(" ");
 }
 // \0@oxc-project+runtime@0.161.0/helpers/esm/decorate.js
-function L(e, t, n, r) {
+function B(e, t, n, r) {
 	var i = arguments.length, a = i < 3 ? t : r === null ? r = Object.getOwnPropertyDescriptor(t, n) : r, o;
 	if (typeof Reflect == "object" && typeof Reflect.decorate == "function") a = Reflect.decorate(e, t, n, r);
 	else for (var s = e.length - 1; s >= 0; s--) (o = e[s]) && (a = (i < 3 ? o(a) : i > 3 ? o(t, n, a) : o(t, n)) || a);
 	return i > 3 && a && Object.defineProperty(t, n, a), a;
 }
+// src/charts/charts.ts
+var V = o`
+  :host {
+    display: block;
+  }
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  text {
+    fill: var(--primary-text-color);
+    font-family: inherit;
+    font-variant-numeric: tabular-nums;
+  }
+`, ft = class extends O {
+	constructor(...e) {
+		super(...e), this.categories = [], this.values = [];
+	}
+	static {
+		this.styles = V;
+	}
+	render() {
+		let e = this.categories.map((e, t) => ({
+			category: e,
+			value: Math.max(0, this.values[t] ?? 0)
+		})).filter((e) => e.value > 0), t = it(e.map((e) => e.value)), n = e.reduce((e, t) => e + t.value, 0), r = [];
+		t?.forEach((t, n) => {
+			let i = e[n];
+			i !== void 0 && r.push({
+				segment: t,
+				row: i
+			});
+		});
+		let i = n > 0 ? `Donut chart: ${e.length} categories totalling ${R(n)}.` : "Donut chart: nothing to show.";
+		return S`
+      <svg viewBox="0 0 120 120" role="img" aria-label=${i}>
+        <title>${i}</title>
+        ${t === null ? S`<circle
+                cx="60"
+                cy="60"
+                r="44"
+                fill="none"
+                stroke="var(--divider-color)"
+                stroke-width="16"
+              ></circle>` : r.map(({ segment: e, row: t }) => {
+			let n = e.endDeg - e.startDeg, r = this.colorFor(t.category);
+			return n >= 360 ? S`<circle
+                      cx="60"
+                      cy="60"
+                      r="44"
+                      fill="none"
+                      stroke=${r}
+                      stroke-width="16"
+                    >
+                      <title>${this.segmentTitle(t)}</title>
+                    </circle>` : S`<path
+                      d=${rt(60, 60, 44, e.startDeg, e.endDeg) ?? ""}
+                      fill="none"
+                      stroke=${r}
+                      stroke-width="16"
+                    >
+                      <title>${this.segmentTitle(t)}</title>
+                    </path>`;
+		})}
+      </svg>
+    `;
+	}
+	colorFor(e) {
+		return I(e);
+	}
+	segmentTitle(e) {
+		return `${e.category}: ${R(e.value)}`;
+	}
+};
+B([A({ type: Array })], ft.prototype, "categories", void 0), B([A({ type: Array })], ft.prototype, "values", void 0), ft = B([k("hp-donut")], ft);
+var pt = class extends O {
+	constructor(...e) {
+		super(...e), this.months = [], this.categories = [];
+	}
+	static {
+		this.styles = V;
+	}
+	render() {
+		let e = ot(this.months, this.categories, {
+			x: 8,
+			y: 8,
+			width: 344,
+			height: 148
+		}), t = `Stacked bar chart: bill totals per category for ${this.months.length} months.`;
+		return S`
+      <svg viewBox="0 0 360 190" role="img" aria-label=${t}>
+        <title>${t}</title>
+        <line
+          x1="8"
+          y1="156"
+          x2="352"
+          y2="156"
+          stroke="var(--divider-color)"
+          stroke-width="1"
+        ></line>
+        ${e.map((e, t) => {
+			let n = this.months[t], r = n?.total ?? 0, i = this.categories.map((e) => ({
+				category: e,
+				value: n?.by_category[e] ?? 0
+			})).filter((e) => e.value > 0).map((e) => `${e.category} ${R(e.value)}`).join(", ");
+			return S`
+            <g>
+              <title>
+                ${n ? qe(n.year, n.month) : ""}:
+                ${R(r)}${i === "" ? "" : ` (${i})`}
+              </title>
+              ${e.segments.map((t) => S`<rect
+                    x=${e.x}
+                    y=${t.y}
+                    width=${e.width}
+                    height=${t.height}
+                    fill=${I(t.category)}
+                  ></rect>`)}
+              <text x=${e.x + e.width / 2} y="172" text-anchor="middle" font-size="9">
+                ${n ? qe(n.year, n.month).slice(0, 3) : ""}
+              </text>
+            </g>
+          `;
+		})}
+      </svg>
+    `;
+	}
+};
+B([A({ type: Array })], pt.prototype, "months", void 0), B([A({ type: Array })], pt.prototype, "categories", void 0), pt = B([k("hp-stacked-bars")], pt);
+var mt = class extends O {
+	constructor(...e) {
+		super(...e), this.rows = [];
+	}
+	static {
+		this.styles = V;
+	}
+	render() {
+		let e = Math.max(1, this.rows.length) * 36 + 8, t = st(this.rows.map((e) => e.value), {
+			x: 100,
+			y: 4,
+			width: 140,
+			height: e - 8
+		}), n = [];
+		t.forEach((e, t) => {
+			let r = this.rows[t];
+			r !== void 0 && n.push({
+				bar: e,
+				row: r
+			});
+		});
+		let r = `Bar chart: ${this.rows.length} members' shares.`;
+		return S`
+      <svg viewBox=${`0 0 320 ${e}`} role="img" aria-label=${r}>
+        <title>${r}</title>
+        ${n.map(({ bar: e, row: t }) => S`
+            <g>
+              <title>${t.label}: ${R(e.value)}</title>
+              <text x="92" y=${e.y + e.height / 2 + 4} text-anchor="end" font-size="11">
+                ${t.label}
+              </text>
+              <rect
+                x="100"
+                y=${e.y}
+                width=${Math.max(e.width, e.value > 0 ? 2 : 0)}
+                height=${e.height}
+                rx="3"
+                fill=${t.colour}
+              ></rect>
+              <text x="248" y=${e.y + e.height / 2 + 4} font-size="11">
+                ${R(e.value)}
+              </text>
+            </g>
+          `)}
+      </svg>
+    `;
+	}
+};
+B([A({ type: Array })], mt.prototype, "rows", void 0), mt = B([k("hp-member-bars")], mt);
+var ht = class extends O {
+	constructor(...e) {
+		super(...e), this.income = 0, this.outflows = [];
+	}
+	static {
+		this.styles = V;
+	}
+	render() {
+		let e = lt(this.income, this.outflows.map((e) => ({
+			label: e.label,
+			value: e.value
+		})), {
+			x: 96,
+			y: 20,
+			width: 268,
+			height: 180
+		}, 12, 10), t = this.income > 0 || e.rights.length > 0 ? `Sankey chart: ${R(this.income)} of income into ${e.rights.length} destinations.` : "Sankey chart: nothing flowing this month.";
+		return S`
+      <svg viewBox="0 0 480 220" role="img" aria-label=${t}>
+        <title>${t}</title>
+        ${e.ribbons.map((e, t) => S`<path
+              d=${e.path}
+              fill=${this.outflows[t]?.colour ?? F.glaze}
+              opacity="0.45"
+            >
+              <title>${this.outflows[t]?.label ?? ""}: ${R(e.value)}</title>
+            </path>`)}
+        <rect
+          x="96"
+          y=${e.left.y}
+          width="12"
+          height=${Math.max(e.left.height, this.income > 0 ? 2 : 0)}
+          rx="3"
+          fill=${F.glaze}
+        >
+          <title>Income: ${R(this.income)} per month</title>
+        </rect>
+        <text
+          x="88"
+          y=${e.left.y + e.left.height / 2 + 4}
+          text-anchor="end"
+          font-size="12"
+        >
+          Income
+        </text>
+        ${e.rights.map((e, t) => S`<g>
+              <rect
+                x="364"
+                y=${e.y}
+                width="12"
+                height=${Math.max(e.height, 2)}
+                rx="3"
+                fill=${this.outflows[t]?.colour ?? F.glaze}
+              >
+                <title>${e.label}: ${R(e.value)}</title>
+              </rect>
+              <text x="384" y=${e.y + e.height / 2 + 4} font-size="12">
+                ${e.label} ${R(e.value)}
+              </text>
+            </g>`)}
+      </svg>
+    `;
+	}
+};
+B([A({ type: Number })], ht.prototype, "income", void 0), B([A({ type: Array })], ht.prototype, "outflows", void 0), ht = B([k("hp-sankey")], ht);
+var H = class extends O {
+	constructor(...e) {
+		super(...e), this.fraction = 0, this.colour = F.teal, this.caption = "";
+	}
+	static {
+		this.styles = V;
+	}
+	render() {
+		let e = Math.min(1, Math.max(0, this.fraction)), t = `${Math.round(e * 100)}%`, n = this.caption === "" ? t : this.caption, r = `Progress ring: ${n}.`, i = e >= 1 ? null : rt(60, 60, 48, 0, Math.max(e * 360, .01));
+		return S`
+      <svg viewBox="0 0 120 120" role="img" aria-label=${r}>
+        <title>${r}</title>
+        <circle
+          cx="60"
+          cy="60"
+          r="48"
+          fill="none"
+          stroke="var(--divider-color)"
+          stroke-width="10"
+        ></circle>
+        ${e >= 1 ? S`<circle
+                cx="60"
+                cy="60"
+                r="48"
+                fill="none"
+                stroke=${this.colour}
+                stroke-width="10"
+              ></circle>` : S`<path
+                d=${i ?? ""}
+                fill="none"
+                stroke=${this.colour}
+                stroke-width="10"
+                stroke-linecap="round"
+              ></path>`}
+        <text x="60" y="66" text-anchor="middle" font-size="20">${n}</text>
+      </svg>
+    `;
+	}
+};
+B([A({ type: Number })], H.prototype, "fraction", void 0), B([A({ type: String })], H.prototype, "colour", void 0), B([A({ type: String })], H.prototype, "caption", void 0), H = B([k("hp-ring")], H);
+var U = class extends O {
+	constructor(...e) {
+		super(...e), this.saved = 0, this.target = 0, this.monthly = 0, this.months = 1;
+	}
+	static {
+		this.styles = V;
+	}
+	render() {
+		let e = ut(this.saved, this.target, this.monthly, this.months, {
+			x: 8,
+			y: 8,
+			width: 304,
+			height: 88
+		}), t = `Projection line: ${R(this.saved)} saved of ${R(this.target)} over ${this.months} months.`;
+		return S`
+      <svg viewBox="0 0 320 120" role="img" aria-label=${t}>
+        <title>${t}</title>
+        <line
+          x1="8"
+          y1=${e.targetY}
+          x2="312"
+          y2=${e.targetY}
+          stroke=${F.berry}
+          stroke-width="1.5"
+          stroke-dasharray="5 4"
+        ></line>
+        <polyline
+          points=${dt(e.points)}
+          fill="none"
+          stroke=${F.glaze}
+          stroke-width="2.5"
+          stroke-linejoin="round"
+        ></polyline>
+        <text x="312" y=${e.targetY - 5} text-anchor="end" font-size="10">
+          Target ${R(this.target)}
+        </text>
+      </svg>
+    `;
+	}
+};
+B([A({ type: Number })], U.prototype, "saved", void 0), B([A({ type: Number })], U.prototype, "target", void 0), B([A({ type: Number })], U.prototype, "monthly", void 0), B([A({ type: Number })], U.prototype, "months", void 0), U = B([k("hp-projection")], U);
 // src/screens/bills.ts
-var tt = [
+var gt = [
 	"January",
 	"February",
 	"March",
@@ -1029,7 +1504,7 @@ var tt = [
 	"October",
 	"November",
 	"December"
-], R = class extends O {
+], W = class extends O {
 	constructor(...e) {
 		super(...e), this.ctx = null, this.wide = !1, this.search = "", this.categoryFilter = "", this.memberFilter = "", this.unsubscribe = null, this.cleanupMedia = null;
 	}
@@ -1234,6 +1709,76 @@ var tt = [
       border: 1px solid var(--error-color, #b4436c);
       font-size: 0.875rem;
     }
+    .glance {
+      display: grid;
+      gap: 16px;
+      margin: 8px 0 16px;
+    }
+    @media (min-width: 900px) {
+      .glance {
+        grid-template-columns: 1fr 1fr;
+        align-items: start;
+      }
+    }
+    .glance section {
+      background: var(--card-background-color);
+      border: 1px solid var(--divider-color);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .glance h3 {
+      font-size: 0.9375rem;
+      font-weight: 600;
+      margin: 0 0 8px;
+    }
+    .legend {
+      list-style: none;
+      margin: 12px 0 0;
+      padding: 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      font-size: 0.8125rem;
+    }
+    .legend .swatch {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      margin-right: 6px;
+      vertical-align: -1px;
+    }
+    .glance details,
+    .at-glance-details {
+      margin: 8px 0 16px;
+      font-size: 0.875rem;
+    }
+    .glance summary,
+    .at-glance-details summary {
+      cursor: pointer;
+      min-height: 44px;
+      line-height: 44px;
+    }
+    .glance table,
+    .at-glance-details table {
+      border-collapse: collapse;
+      width: 100%;
+      font-variant-numeric: tabular-nums;
+    }
+    .glance th,
+    .glance td,
+    .at-glance-details th,
+    .at-glance-details td {
+      text-align: left;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--divider-color);
+    }
+    .glance td.num,
+    .glance th.num,
+    .at-glance-details td.num,
+    .at-glance-details th.num {
+      text-align: right;
+    }
     button:focus-visible,
     a:focus-visible {
       outline: 2px solid var(--primary-color, #1f6f8b);
@@ -1285,8 +1830,8 @@ var tt = [
 	entryStatus(e) {
 		if (e.skipped) return S`<span class="badge">Skipped</span>`;
 		if (Object.keys(e.shares).every((t) => e.paid[t] !== void 0)) return S`<span class="badge" style="color:var(--success-color,#2a9d8f)">Paid</span>`;
-		let t = F();
-		return e.due_date < t ? S`<span class="badge overdue">Overdue</span>` : e.due_date <= We(3) ? S`<span class="badge soon">Due soon</span>` : null;
+		let t = L();
+		return e.due_date < t ? S`<span class="badge overdue">Overdue</span>` : e.due_date <= Ge(3) ? S`<span class="badge soon">Due soon</span>` : null;
 	}
 	renderEntry(e) {
 		let t = this.ctx;
@@ -1304,7 +1849,7 @@ var tt = [
               >${e.name}</a
             >
           </span>
-          <span class="amount">${I(e.amount)}</span>
+          <span class="amount">${R(e.amount)}</span>
           ${this.entryStatus(e)}
         </div>
         <div class="meta">Due ${e.due_date}${e.overridden ? " · edited" : ""}</div>
@@ -1315,7 +1860,7 @@ var tt = [
               <button
                 class="chip"
                 aria-pressed=${a ? "true" : "false"}
-                aria-label=${`${n.memberName(t)} ${a ? `paid ${i}` : `owes ${I(r)}`}`}
+                aria-label=${`${n.memberName(t)} ${a ? `paid ${i}` : `owes ${R(r)}`}`}
                 @click=${() => void this.markPaid(e, t)}
               >
                 <span
@@ -1323,7 +1868,7 @@ var tt = [
                   style="background:${n.memberColour(t)}"
                   aria-hidden="true"
                 ></span>
-                ${n.memberName(t)} ${I(r)} ${a ? `✓ ${i}` : ""}
+                ${n.memberName(t)} ${R(r)} ${a ? `✓ ${i}` : ""}
               </button>
             `;
 		})}
@@ -1350,7 +1895,7 @@ var tt = [
               >${e.name}</a
             >
           </span>
-          <span class="amount">${I(e.amount)}</span>
+          <span class="amount">${R(e.amount)}</span>
           ${e.needs_review ? S`<span class="badge review">Needs review</span>` : null}
         </div>
         <div class="meta">
@@ -1358,6 +1903,81 @@ var tt = [
           ${e.end_date ? ` · ends ${e.end_date}` : ""}
         </div>
       </li>
+    `;
+	}
+	atGlance(e, t) {
+		let n = this.ctx;
+		if (n === null) return S``;
+		let { entries: r, roster: i } = n.store.state, a = /* @__PURE__ */ new Map(), o = /* @__PURE__ */ new Map();
+		for (let e of r) {
+			if (e.skipped) continue;
+			let t = 0;
+			for (let [n, r] of Object.entries(e.shares)) t += r, o.set(n, (o.get(n) ?? 0) + r);
+			a.set(e.category, (a.get(e.category) ?? 0) + t);
+		}
+		if (a.size === 0) return S``;
+		let s = [...a.entries()].sort((e, t) => t[1] - e[1] || e[0].localeCompare(t[0])), c = i.filter((e) => e.active).map((e) => ({
+			label: e.display_name,
+			value: o.get(e.id) ?? 0,
+			colour: e.colour
+		})), l = new Set(i.map((e) => e.id));
+		for (let [e, t] of o) l.has(e) || c.push({
+			label: "Former member",
+			value: t,
+			colour: "#888888"
+		});
+		return S`
+      <h2>${gt[t - 1]} ${e} at a glance</h2>
+      <div class="glance">
+        <section aria-label="Spending by category">
+          <h3>By category</h3>
+          <hp-donut
+            .categories=${s.map(([e]) => e)}
+            .values=${s.map(([, e]) => e)}
+          ></hp-donut>
+          <ul class="legend">
+            ${s.map(([e, t]) => S`<li>
+                  <span class="swatch" style="background:${I(e)}"></span>
+                  ${e} · ${R(t)}
+                </li>`)}
+          </ul>
+        </section>
+        <section aria-label="Share per member">
+          <h3>Share per member</h3>
+          <hp-member-bars .rows=${c}></hp-member-bars>
+        </section>
+      </div>
+      <details class="at-glance-details">
+        <summary>Table view</summary>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Category</th>
+              <th scope="col" class="num">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${s.map(([e, t]) => S`<tr>
+                  <td>${e}</td>
+                  <td class="num">${R(t)}</td>
+                </tr>`)}
+          </tbody>
+        </table>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Member</th>
+              <th scope="col" class="num">Share</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${c.map((e) => S`<tr>
+                  <td>${e.label}</td>
+                  <td class="num">${R(e.value)}</td>
+                </tr>`)}
+          </tbody>
+        </table>
+      </details>
     `;
 	}
 	render() {
@@ -1408,7 +2028,7 @@ var tt = [
         </button>
         <div class="month" aria-label="Month">
           <button aria-label="Previous month" @click=${() => this.shiftMonth(-1)}>‹</button>
-          <span>${tt[c - 1]} ${s}</span>
+          <span>${gt[c - 1]} ${s}</span>
           <button aria-label="Next month" @click=${() => this.shiftMonth(1)}>›</button>
         </div>
       </div>
@@ -1417,7 +2037,7 @@ var tt = [
               ${n.error}
               <button @click=${() => void t.refresh("all")}>Retry</button>
             </p>`}
-      ${n.loading ? S`<p role="status">Loading…</p>` : S`<h2>${tt[c - 1]} ${s} — due</h2>
+      ${n.loading ? S`<p role="status">Loading…</p>` : S`<h2>${gt[c - 1]} ${s} — due</h2>
               ${a.length === 0 ? S`<div class="empty">
                       <p>
                         Nothing due this
@@ -1434,6 +2054,7 @@ var tt = [
                     </div>` : S`<ul>
                       ${a.map((e) => this.renderEntry(e))}
                     </ul>`}
+              ${this.atGlance(s, c)}
 
               <h2>Bills</h2>
               ${o.length === 0 ? S`<div class="empty"><p>No bills yet.</p></div>` : S`<ul>
@@ -1450,12 +2071,12 @@ var tt = [
     `;
 	}
 };
-L([A({ attribute: !1 })], R.prototype, "ctx", void 0), L([A({
+B([A({ attribute: !1 })], W.prototype, "ctx", void 0), B([A({
 	type: Boolean,
 	reflect: !0
-})], R.prototype, "wide", void 0), L([j()], R.prototype, "search", void 0), L([j()], R.prototype, "categoryFilter", void 0), L([j()], R.prototype, "memberFilter", void 0), R = L([k("screen-bills")], R);
+})], W.prototype, "wide", void 0), B([j()], W.prototype, "search", void 0), B([j()], W.prototype, "categoryFilter", void 0), B([j()], W.prototype, "memberFilter", void 0), W = B([k("screen-bills")], W);
 // src/components/dialog.ts
-var z = class extends O {
+var G = class extends O {
 	constructor(...e) {
 		super(...e), this.title = "", this.confirmLabel = "", this.open = !1, this.previouslyFocused = null;
 	}
@@ -1594,12 +2215,12 @@ var z = class extends O {
     ` : S``;
 	}
 };
-L([A()], z.prototype, "title", void 0), L([A({ attribute: "confirm-label" })], z.prototype, "confirmLabel", void 0), L([A({
+B([A()], G.prototype, "title", void 0), B([A({ attribute: "confirm-label" })], G.prototype, "confirmLabel", void 0), B([A({
 	type: Boolean,
 	reflect: !0
-})], z.prototype, "open", void 0), z = L([k("hp-dialog")], z);
+})], G.prototype, "open", void 0), G = B([k("hp-dialog")], G);
 // src/components/money-input.ts
-var B = class extends O {
+var K = class extends O {
 	constructor(...e) {
 		super(...e), this.label = "Amount", this.value = null, this.frequency = null, this.required = !1, this.text = "", this.touched = !1;
 	}
@@ -1647,13 +2268,13 @@ var B = class extends O {
   `;
 	}
 	willUpdate(e) {
-		e.has("value") && !this.touched && (this.text = this.value === null ? "" : Xe(this.value));
+		e.has("value") && !this.touched && (this.text = this.value === null ? "" : Ze(this.value));
 	}
 	onInput(e) {
 		this.touched = !0;
 		let t = e.target;
 		this.text = t.value;
-		let n = Ye(this.text);
+		let n = Xe(this.text);
 		this.value = n, this.dispatchEvent(new CustomEvent("money-change", {
 			detail: { value: n },
 			bubbles: !1,
@@ -1664,7 +2285,7 @@ var B = class extends O {
 		return this.touched && this.required && this.value === null;
 	}
 	render() {
-		let e = `money-${this.label.toLowerCase().replace(/\W+/g, "-")}`, t = et(this.value, this.frequency);
+		let e = `money-${this.label.toLowerCase().replace(/\W+/g, "-")}`, t = tt(this.value, this.frequency);
 		return S`
       <label for=${e}>${this.label}</label>
       <input
@@ -1687,15 +2308,15 @@ var B = class extends O {
     `;
 	}
 };
-L([A()], B.prototype, "label", void 0), L([A({ attribute: !1 })], B.prototype, "value", void 0), L([A({ attribute: !1 })], B.prototype, "frequency", void 0), L([A({
+B([A()], K.prototype, "label", void 0), B([A({ attribute: !1 })], K.prototype, "value", void 0), B([A({ attribute: !1 })], K.prototype, "frequency", void 0), B([A({
 	type: Boolean,
 	attribute: "required"
-})], B.prototype, "required", void 0), L([j()], B.prototype, "text", void 0), L([j()], B.prototype, "touched", void 0), B = L([k("hp-money-input")], B);
+})], K.prototype, "required", void 0), B([j()], K.prototype, "text", void 0), B([j()], K.prototype, "touched", void 0), K = B([k("hp-money-input")], K);
 // src/splits.ts
-var nt = 1e4, rt = class extends Error {};
-function it(e, t) {
+var _t = 1e4, vt = class extends Error {};
+function yt(e, t) {
 	let n = t.reduce((e, t) => e + t, 0);
-	if (n <= 0) throw new rt("weights must be positive");
+	if (n <= 0) throw new vt("weights must be positive");
 	let r = t.map((t) => Math.floor(e * t / n)), i = t.map((t) => e * t % n), a = e - r.reduce((e, t) => e + t, 0), o = i.map((e, t) => ({
 		remainder: e,
 		index: t
@@ -1706,21 +2327,21 @@ function it(e, t) {
 	}
 	return r;
 }
-function at(e, t, n, r, i = {}) {
-	if (n.length === 0) throw new rt("a split needs at least one participant");
+function bt(e, t, n, r, i = {}) {
+	if (n.length === 0) throw new vt("a split needs at least one participant");
 	let a;
 	if (e === "equal") a = n.map(() => 1);
 	else if (e === "percent") a = r;
 	else if (e === "amount") return Object.fromEntries(n.map((e, t) => [e, r[t] ?? 0]));
 	else {
 		let e = n.map((e) => i[e] ?? 0);
-		if (e.some((e) => e < 0)) throw new rt("income cannot be negative");
+		if (e.some((e) => e < 0)) throw new vt("income cannot be negative");
 		a = e.reduce((e, t) => e + t, 0) === 0 ? n.map(() => 1) : e;
 	}
-	let o = it(t, a);
+	let o = yt(t, a);
 	return Object.fromEntries(n.map((e, t) => [e, o[t] ?? 0]));
 }
-function ot(e, t, n, r) {
+function xt(e, t, n, r) {
 	if (t.length === 0) return "Choose at least one person.";
 	if (e === "percent") {
 		if (n.length !== t.length) return "Every person needs a percentage.";
@@ -1733,7 +2354,7 @@ function ot(e, t, n, r) {
 	return null;
 }
 // src/components/split-editor.ts
-var st = [
+var St = [
 	{
 		value: "equal",
 		label: "Equally"
@@ -1750,7 +2371,7 @@ var st = [
 		value: "amount",
 		label: "By amount"
 	}
-], V = class extends O {
+], q = class extends O {
 	constructor(...e) {
 		super(...e), this.members = [], this.amount = 0, this.value = {
 			method: "equal",
@@ -1891,18 +2512,18 @@ var st = [
 		}));
 	}
 	problem() {
-		return this.value.method === "income" ? this.value.participants.length === 0 ? "Choose at least one person." : null : ot(this.value.method, this.value.participants, this.value.values, this.amount);
+		return this.value.method === "income" ? this.value.participants.length === 0 ? "Choose at least one person." : null : xt(this.value.method, this.value.participants, this.value.values, this.amount);
 	}
 	shares() {
 		if (this.problem() !== null && this.value.method !== "percent" && this.value.method !== "amount") return null;
 		try {
-			return this.value.method === "income" ? this.incomeShares : at(this.value.method, this.amount, this.value.participants, this.value.values, {});
+			return this.value.method === "income" ? this.incomeShares : bt(this.value.method, this.amount, this.value.participants, this.value.values, {});
 		} catch {
 			return null;
 		}
 	}
 	onMethod(e) {
-		let t = e.target.value, n = t === "percent" ? this.value.participants.map(() => this.value.participants.length > 0 ? Math.floor(nt / this.value.participants.length) : 0) : t === "amount" ? this.value.participants.map(() => 0) : [];
+		let t = e.target.value, n = t === "percent" ? this.value.participants.map(() => this.value.participants.length > 0 ? Math.floor(_t / this.value.participants.length) : 0) : t === "amount" ? this.value.participants.map(() => 0) : [];
 		this.setValue({
 			method: t,
 			participants: this.value.participants,
@@ -1937,7 +2558,7 @@ var st = [
       <fieldset>
         <legend>Split</legend>
         <select aria-label="Split method" @change=${this.onMethod}>
-          ${st.map((e) => S`
+          ${St.map((e) => S`
               <option value=${e.value} ?selected=${this.value.method === e.value}>
                 ${e.label}
               </option>
@@ -1963,14 +2584,14 @@ var st = [
                       <span>${t.display_name}</span>
                     </label>
                     ${r && (this.value.method === "percent" || this.value.method === "amount") ? this.weightInput(t, n) : ""}
-                    ${r && e ? S`<span class="share">${I(e[t.id] ?? 0)}</span>` : ""}
+                    ${r && e ? S`<span class="share">${R(e[t.id] ?? 0)}</span>` : ""}
                   </div>
                 `;
 		})}
         ${n === null ? "" : S`<p class="totals ${t === null ? "good" : "bad"}" role="status">
                 ${this.value.method === "percent" ? "Total" : "Sum"}:
                 ${n.toFixed(2)}${this.value.method === "percent" ? "%" : ""}
-                ${this.value.method === "amount" ? ` of ${I(this.amount)}` : ""}
+                ${this.value.method === "amount" ? ` of ${R(this.amount)}` : ""}
                 ${t === null ? " ✓" : ""}
               </p>`}
         ${t === null ? "" : S`<p class="totals bad" role="alert">${t}</p>`}
@@ -1983,9 +2604,9 @@ var st = [
     `;
 	}
 };
-L([A({ attribute: !1 })], V.prototype, "members", void 0), L([A({ type: Number })], V.prototype, "amount", void 0), L([A({ attribute: !1 })], V.prototype, "value", void 0), L([A({ attribute: !1 })], V.prototype, "previewIncome", void 0), L([j()], V.prototype, "incomeShares", void 0), L([j()], V.prototype, "incomePreviewError", void 0), V = L([k("hp-split-editor")], V);
+B([A({ attribute: !1 })], q.prototype, "members", void 0), B([A({ type: Number })], q.prototype, "amount", void 0), B([A({ attribute: !1 })], q.prototype, "value", void 0), B([A({ attribute: !1 })], q.prototype, "previewIncome", void 0), B([j()], q.prototype, "incomeShares", void 0), B([j()], q.prototype, "incomePreviewError", void 0), q = B([k("hp-split-editor")], q);
 // src/screens/bill-edit.ts
-function ct() {
+function Ct() {
 	return {
 		name: "",
 		category: "",
@@ -1993,7 +2614,7 @@ function ct() {
 		amount: null,
 		oneOff: !1,
 		frequency: "monthly",
-		anchorDate: F(),
+		anchorDate: L(),
 		endDate: "",
 		notes: "",
 		split: {
@@ -2003,7 +2624,7 @@ function ct() {
 		}
 	};
 }
-function lt(e) {
+function wt(e) {
 	return {
 		name: e.name,
 		category: e.category,
@@ -2021,9 +2642,9 @@ function lt(e) {
 		}
 	};
 }
-var H = class extends O {
+var J = class extends O {
 	constructor(...e) {
-		super(...e), this.ctx = null, this.billId = null, this.form = ct(), this.loaded = !1, this.saving = !1, this.error = null, this.splitValid = !1, this.splitProblem = null, this.confirmingDelete = !1, this.confirmingEnd = !1, this.revision = 0, this.unsubscribe = null;
+		super(...e), this.ctx = null, this.billId = null, this.form = Ct(), this.loaded = !1, this.saving = !1, this.error = null, this.splitValid = !1, this.splitProblem = null, this.confirmingDelete = !1, this.confirmingEnd = !1, this.revision = 0, this.unsubscribe = null;
 	}
 	static {
 		this.styles = o`
@@ -2151,7 +2772,7 @@ var H = class extends O {
 		let e = this.ctx?.store;
 		if (e === void 0) return;
 		if (this.billId === null) {
-			this.form = ct(), this.revision = 0, this.loaded = !0;
+			this.form = Ct(), this.revision = 0, this.loaded = !0;
 			let t = e.state.session?.member;
 			t != null && this.form.split.participants.length === 0 && (this.form = {
 				...this.form,
@@ -2163,7 +2784,7 @@ var H = class extends O {
 			return;
 		}
 		let t = e.state.bills.find((e) => e.id === this.billId);
-		t === void 0 ? e.state.loading || (this.error = "This bill no longer exists.", this.loaded = !0) : (this.form = lt(t), this.revision = t.revision, this.loaded = !0);
+		t === void 0 ? e.state.loading || (this.error = "This bill no longer exists.", this.loaded = !0) : (this.form = wt(t), this.revision = t.revision, this.loaded = !0);
 	}
 	onSplitChange(e) {
 		this.form = {
@@ -2203,7 +2824,7 @@ var H = class extends O {
 				window.history.replaceState(null, "", N("bill-edit", e.bill.id)), window.dispatchEvent(new CustomEvent("location-changed")), this.billId = e.bill.id, this.revision = e.bill.revision;
 			} else {
 				let e = await t.api.billUpdate(this.billId, this.revision, n);
-				this.revision = e.bill.revision, this.form = lt(e.bill);
+				this.revision = e.bill.revision, this.form = wt(e.bill);
 			}
 			await t.refresh("bills");
 		} catch (e) {
@@ -2328,7 +2949,7 @@ var H = class extends O {
 			};
 		}}
                   >
-                    ${qe.map((e) => S`<option value=${e.name}>${e.label}</option>`)}
+                    ${Je.map((e) => S`<option value=${e.name}>${e.label}</option>`)}
                   </select>
                 </div>`}
           <div class="field">
@@ -2455,15 +3076,19 @@ var H = class extends O {
     `;
 	}
 };
-L([A({ attribute: !1 })], H.prototype, "ctx", void 0), L([A({ attribute: !1 })], H.prototype, "billId", void 0), L([j()], H.prototype, "form", void 0), L([j()], H.prototype, "loaded", void 0), L([j()], H.prototype, "saving", void 0), L([j()], H.prototype, "error", void 0), L([j()], H.prototype, "splitValid", void 0), L([j()], H.prototype, "splitProblem", void 0), L([j()], H.prototype, "confirmingDelete", void 0), L([j()], H.prototype, "confirmingEnd", void 0), H = L([k("screen-bill-edit")], H);
+B([A({ attribute: !1 })], J.prototype, "ctx", void 0), B([A({ attribute: !1 })], J.prototype, "billId", void 0), B([j()], J.prototype, "form", void 0), B([j()], J.prototype, "loaded", void 0), B([j()], J.prototype, "saving", void 0), B([j()], J.prototype, "error", void 0), B([j()], J.prototype, "splitValid", void 0), B([j()], J.prototype, "splitProblem", void 0), B([j()], J.prototype, "confirmingDelete", void 0), B([j()], J.prototype, "confirmingEnd", void 0), J = B([k("screen-bill-edit")], J);
 // src/goals.ts
-function ut(e, t) {
+function Tt(e, t) {
+	let n = e.split("-").map(Number), r = n[0] ?? t.getFullYear(), i = n[1] ?? 1;
+	return (r - t.getFullYear()) * 12 + (i - (t.getMonth() + 1)) + 1;
+}
+function Et(e, t) {
 	return t <= 0 ? 0 : Math.max(0, Math.min(100, Math.round(e / t * 100)));
 }
-function dt(e) {
+function Dt(e) {
 	return `${e}-01`;
 }
-var ft = [
+var Ot = [
 	"January",
 	"February",
 	"March",
@@ -2477,11 +3102,11 @@ var ft = [
 	"November",
 	"December"
 ];
-function pt(e) {
+function kt(e) {
 	let [t, n] = e.split("-").map(Number);
-	return `${ft[(n ?? 1) - 1] ?? ""} ${t}`;
+	return `${Ot[(n ?? 1) - 1] ?? ""} ${t}`;
 }
-function mt(e, t, n) {
+function At(e, t, n) {
 	if (t.participants.length === 0) return "Choose at least one person.";
 	if (e !== "joint") return null;
 	if (t.method === "percent") {
@@ -2495,17 +3120,17 @@ function mt(e, t, n) {
 	return null;
 }
 // src/screens/goals.ts
-function ht() {
-	return F().slice(0, 7);
+function jt() {
+	return L().slice(0, 7);
 }
-function gt(e) {
+function Mt(e) {
 	return {
 		id: null,
 		revision: 0,
 		goalType: "personal",
 		name: "",
 		target: null,
-		targetMonth: ht(),
+		targetMonth: jt(),
 		plannedMonthly: null,
 		split: {
 			method: "equal",
@@ -2514,7 +3139,7 @@ function gt(e) {
 		}
 	};
 }
-function _t(e) {
+function Nt(e) {
 	return {
 		id: e.id,
 		revision: e.revision,
@@ -2530,9 +3155,9 @@ function _t(e) {
 		}
 	};
 }
-var U = class extends O {
+var Y = class extends O {
 	constructor(...e) {
-		super(...e), this.ctx = null, this.form = gt(null), this.editorOpen = !1, this.contributionForm = null, this.confirmingArchive = null, this.confirmingDelete = null, this.expandedId = null, this.saving = !1, this.error = null, this.unsubscribe = null;
+		super(...e), this.ctx = null, this.form = Mt(null), this.editorOpen = !1, this.contributionForm = null, this.confirmingArchive = null, this.confirmingDelete = null, this.expandedId = null, this.saving = !1, this.error = null, this.unsubscribe = null;
 	}
 	static {
 		this.styles = o`
@@ -2602,31 +3227,27 @@ var U = class extends O {
     }
     .progress {
       margin-top: 8px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
     }
-    .bar {
-      height: 8px;
-      border-radius: 4px;
-      background: color-mix(in srgb, var(--divider-color) 60%, transparent);
-      overflow: hidden;
-    }
-    .fill {
-      height: 100%;
-      border-radius: 4px;
-      background: var(--primary-color, #1f6f8b);
-    }
-    .fill.done {
-      background: var(--success-color, #2a9d8f);
+    .progress hp-ring {
+      width: 96px;
+      flex: none;
     }
     .figures {
       display: flex;
       flex-wrap: wrap;
       gap: 4px 16px;
-      margin-top: 8px;
+      margin-top: 0;
       font-size: 0.875rem;
       font-variant-numeric: tabular-nums;
     }
     .figures .suggested {
       font-weight: 600;
+    }
+    .projection {
+      margin-top: 8px;
     }
     .shares {
       display: flex;
@@ -2778,7 +3399,7 @@ var U = class extends O {
 	}
 	openEditor(e) {
 		let t = this.ctx?.store.state.session?.member?.id ?? null;
-		this.form = e === null ? gt(t) : _t(e), this.error = null, this.editorOpen = !0, this.ctx?.openDialog("goal-editor", () => {
+		this.form = e === null ? Mt(t) : Nt(e), this.error = null, this.editorOpen = !0, this.ctx?.openDialog("goal-editor", () => {
 			this.editorOpen = !1;
 		});
 	}
@@ -2802,13 +3423,13 @@ var U = class extends O {
 			this.error = "Enter a target greater than zero.";
 			return;
 		}
-		let t = mt(this.form.goalType, this.form.split, this.form.plannedMonthly);
+		let t = At(this.form.goalType, this.form.split, this.form.plannedMonthly);
 		if (t !== null) {
 			this.error = t;
 			return;
 		}
 		this.saving = !0, this.error = null;
-		let n = dt(this.form.targetMonth);
+		let n = Dt(this.form.targetMonth);
 		try {
 			if (this.form.id === null) await e.store.api.goalCreate({
 				goal_type: this.form.goalType,
@@ -2842,7 +3463,7 @@ var U = class extends O {
 			goalId: e.id,
 			amount: null,
 			withdraw: !1,
-			date: F(),
+			date: L(),
 			note: ""
 		}, this.error = null, this.ctx?.openDialog("goal-contribution", () => {
 			this.contributionForm = null;
@@ -2902,10 +3523,28 @@ var U = class extends O {
 			}
 		}
 	}
+	renderProjection(e, t) {
+		if (t || e.overdue || e.suggested_monthly <= 0) return S``;
+		let n = Tt(e.target_date, /* @__PURE__ */ new Date());
+		return n < 1 ? S`` : S`
+      <div class="projection">
+        <hp-projection
+          .saved=${e.saved}
+          .target=${e.target}
+          .monthly=${e.suggested_monthly}
+          .months=${n}
+        ></hp-projection>
+        <p class="meta">
+          Projection at the suggested ${R(e.suggested_monthly)}/month over ${n}
+          month${n === 1 ? "" : "s"}.
+        </p>
+      </div>
+    `;
+	}
 	renderGoal(e) {
 		let t = this.ctx;
 		if (t === null) return S`<li></li>`;
-		let n = t.store, r = n.state.session?.member?.id ?? null, i = ut(e.saved, e.target), a = e.saved >= e.target, o = n.state.contributions.filter((t) => t.goal_id === e.id).sort((e, t) => t.date.localeCompare(e.date) || e.id.localeCompare(t.id)), s = this.expandedId === e.id;
+		let n = t.store, r = n.state.session?.member?.id ?? null, i = Et(e.saved, e.target), a = e.saved >= e.target, o = n.state.contributions.filter((t) => t.goal_id === e.id).sort((e, t) => t.date.localeCompare(e.date) || e.id.localeCompare(t.id)), s = this.expandedId === e.id;
 		return S`
       <li class="card ${e.archived ? "archived" : ""}">
         <div class="row">
@@ -2915,27 +3554,26 @@ var U = class extends O {
           ${e.overdue && !a ? S`<span class="badge overdue">Overdue</span>` : a ? S`<span class="badge reached">Target reached</span>` : ""}
         </div>
         <div class="meta">
-          Target ${I(e.target)} by ${pt(e.target_date)}
+          Target ${R(e.target)} by ${kt(e.target_date)}
         </div>
         <div class="progress">
-          <div
-            class="bar"
-            role="img"
-            aria-label=${`${I(e.saved)} of ${I(e.target)} saved (${i}%)`}
-          >
-            <div class="fill ${a ? "done" : ""}" style="width:${i}%"></div>
-          </div>
+          <hp-ring
+            .fraction=${e.target > 0 ? e.saved / e.target : 0}
+            .colour=${e.overdue ? F.berry : F.teal}
+            .caption=${`${i}%`}
+          ></hp-ring>
           <div class="figures">
-            <span>${I(e.saved)} of ${I(e.target)}</span>
-            ${e.planned_monthly === null ? "" : S`<span>Planned ${I(e.planned_monthly)}/month</span>`}
+            <span>${R(e.saved)} of ${R(e.target)}</span>
+            ${e.planned_monthly === null ? "" : S`<span>Planned ${R(e.planned_monthly)}/month</span>`}
             ${a ? S`<span class="suggested">Saved in full 🎉</span>` : e.overdue ? S`<span class="suggested">The target date has passed</span>` : S`<span class="suggested"
-                      >Suggested ${I(e.suggested_monthly)}/month</span
+                      >Suggested ${R(e.suggested_monthly)}/month</span
                     >`}
           </div>
         </div>
         ${e.suggested_shares === null ? "" : S`<div class="shares">
                 ${Object.entries(e.suggested_shares).map(([e, t]) => this.renderShareChip(e, t))}
               </div>`}
+        ${this.renderProjection(e, a)}
         <div class="actions">
           ${e.archived ? S`<button @click=${() => void this.restoreGoal(e)}>Restore</button>` : S`<button class="primary" @click=${() => this.openContribution(e)}>
                     Add money
@@ -2986,7 +3624,7 @@ var U = class extends O {
           style="background:${n?.memberColour(e) ?? "#888888"}"
           aria-hidden="true"
         ></span>
-        ${n?.memberName(e) ?? "Former member"} ${I(t)}
+        ${n?.memberName(e) ?? "Former member"} ${R(t)}
       </span>
     `;
 	}
@@ -2998,10 +3636,10 @@ var U = class extends O {
           ${n?.memberName(e.member_id) ?? "Former member"} · ${e.date}
         </span>
         <span class="amount ${r ? "withdrawal" : ""}">
-          ${r ? "−" : ""}${I(Math.abs(e.amount))}
+          ${r ? "−" : ""}${R(Math.abs(e.amount))}
         </span>
         ${e.member_id === t ? S`<button
-                aria-label=${`Delete this contribution of ${I(Math.abs(e.amount))}`}
+                aria-label=${`Delete this contribution of ${R(Math.abs(e.amount))}`}
                 @click=${() => void this.deleteContribution(e)}
               >
                 Delete
@@ -3270,9 +3908,9 @@ var U = class extends O {
     `;
 	}
 };
-L([A({ attribute: !1 })], U.prototype, "ctx", void 0), L([j()], U.prototype, "form", void 0), L([j()], U.prototype, "editorOpen", void 0), L([j()], U.prototype, "contributionForm", void 0), L([j()], U.prototype, "confirmingArchive", void 0), L([j()], U.prototype, "confirmingDelete", void 0), L([j()], U.prototype, "expandedId", void 0), L([j()], U.prototype, "saving", void 0), L([j()], U.prototype, "error", void 0), U = L([k("screen-goals")], U);
+B([A({ attribute: !1 })], Y.prototype, "ctx", void 0), B([j()], Y.prototype, "form", void 0), B([j()], Y.prototype, "editorOpen", void 0), B([j()], Y.prototype, "contributionForm", void 0), B([j()], Y.prototype, "confirmingArchive", void 0), B([j()], Y.prototype, "confirmingDelete", void 0), B([j()], Y.prototype, "expandedId", void 0), B([j()], Y.prototype, "saving", void 0), B([j()], Y.prototype, "error", void 0), Y = B([k("screen-goals")], Y);
 // src/screens/my-money.ts
-function vt() {
+function Pt() {
 	return {
 		id: null,
 		revision: 0,
@@ -3281,13 +3919,13 @@ function vt() {
 		amount: null,
 		oneOff: !1,
 		frequency: "monthly",
-		anchorDate: F(),
+		anchorDate: L(),
 		endDate: ""
 	};
 }
-var W = class extends O {
+var X = class extends O {
 	constructor(...e) {
-		super(...e), this.ctx = null, this.form = vt(), this.editorOpen = !1, this.confirmingDelete = null, this.confirmingEnd = !1, this.pendingEnd = null, this.error = null, this.saving = !1, this.unsubscribe = null;
+		super(...e), this.ctx = null, this.form = Pt(), this.editorOpen = !1, this.confirmingDelete = null, this.confirmingEnd = !1, this.pendingEnd = null, this.error = null, this.saving = !1, this.budgetYearly = !1, this.unsubscribe = null;
 	}
 	static {
 		this.styles = o`
@@ -3437,6 +4075,47 @@ var W = class extends O {
       font-weight: 600;
       font-variant-numeric: tabular-nums;
     }
+    .views {
+      display: grid;
+      gap: 16px;
+    }
+    @media (min-width: 720px) {
+      .views {
+        grid-template-columns: 1fr 1fr;
+        align-items: start;
+      }
+    }
+    .views h3 {
+      font-size: 0.9375rem;
+      font-weight: 600;
+      margin: 12px 0 4px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .toggle-group {
+      display: inline-flex;
+      border: 1px solid var(--divider-color);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .toggle-group button {
+      min-height: 44px;
+      padding: 0 12px;
+      font-size: 0.8125rem;
+      border: none;
+      border-radius: 0;
+    }
+    .toggle-group button[aria-pressed="true"] {
+      background: color-mix(in srgb, var(--primary-color, #1f6f8b) 14%, transparent);
+      color: var(--primary-color, #1f6f8b);
+    }
+    .meta {
+      font-size: 0.8125rem;
+      opacity: 0.75;
+      margin: 4px 0;
+    }
   `;
 	}
 	connectedCallback() {
@@ -3449,7 +4128,7 @@ var W = class extends O {
 		e.has("ctx") && this.ctx !== null && this.unsubscribe === null && (this.unsubscribe = this.ctx.store.subscribe(() => this.requestUpdate()));
 	}
 	openEditor(e) {
-		this.form = e === null ? vt() : {
+		this.form = e === null ? Pt() : {
 			id: e.id,
 			revision: e.revision,
 			name: e.name,
@@ -3500,7 +4179,7 @@ var W = class extends O {
 		if (t !== null) {
 			this.confirmingEnd = !1, t.dismissDialog("income-end");
 			try {
-				await t.store.api.incomeEnd(e.id, F()), await t.store.refresh("incomes");
+				await t.store.api.incomeEnd(e.id, L()), await t.store.refresh("incomes");
 			} catch (e) {
 				this.error = e instanceof Error ? e.message : "Ending the income failed.";
 			}
@@ -3522,33 +4201,134 @@ var W = class extends O {
 		if (e === null) return S``;
 		let t = e.store, n = t.state.session?.member;
 		if (n == null) return S``;
-		let r = t.state.entries.filter((e) => !e.skipped), i = r.reduce((e, t) => e + (t.shares[n.id] ?? 0), 0), a = r.reduce((e, t) => e + (t.paid[n.id] === void 0 ? 0 : t.shares[n.id] ?? 0), 0), o = t.state.incomes.filter((e) => e.member_id === n.id && !e.one_off && e.end_date === null).reduce((e, t) => e + ($e(t.amount, t.frequency) ?? 0), 0), s = o - i;
+		let r = t.state.entries.filter((e) => !e.skipped), i = r.reduce((e, t) => e + (t.shares[n.id] ?? 0), 0), a = r.reduce((e, t) => e + (t.paid[n.id] === void 0 ? 0 : t.shares[n.id] ?? 0), 0);
 		return S`
       <h2>This month</h2>
       <table>
         <tbody>
           <tr>
             <th scope="row">Your shares due</th>
-            <td class="num">${I(i)}</td>
+            <td class="num">${R(i)}</td>
           </tr>
           <tr>
             <th scope="row">Paid so far</th>
-            <td class="num">${I(a)}</td>
+            <td class="num">${R(a)}</td>
           </tr>
           <tr>
             <th scope="row">Still to pay</th>
-            <td class="num">${I(i - a)}</td>
-          </tr>
-          <tr>
-            <th scope="row">Monthly income (recurring)</th>
-            <td class="num">${I(o)}</td>
-          </tr>
-          <tr>
-            <th scope="row">Left over per month</th>
-            <td class="num leftover">${I(s)}</td>
+            <td class="num">${R(i - a)}</td>
           </tr>
         </tbody>
       </table>
+    `;
+	}
+	leftOver() {
+		let e = this.ctx?.store.state.me;
+		if (e == null) return S``;
+		let t = this.budgetYearly ? 12 : 1, n = (e) => R(e * t), r = (e) => e === 0 ? R(0) : `−${n(e)}`, i = [
+			{
+				label: "Recurring bills",
+				value: e.recurring_bill_share,
+				colour: F.honey
+			},
+			{
+				label: "Planned goals",
+				value: e.planned_goals,
+				colour: F.plum
+			},
+			e.leftover_monthly >= 0 ? {
+				label: "Left over",
+				value: e.leftover_monthly,
+				colour: F.teal
+			} : {
+				label: "Shortfall",
+				value: -e.leftover_monthly,
+				colour: F.berry
+			}
+		];
+		return S`
+      <h2>Left over</h2>
+      <p class="meta">Your own figures only — nobody else can see these.</p>
+      <div class="views">
+        <section aria-label="Budget view">
+          <h3>
+            Budget
+            <span class="toggle-group" role="group" aria-label="Budget basis">
+              <button
+                aria-pressed=${this.budgetYearly ? "false" : "true"}
+                @click=${() => {
+			this.budgetYearly = !1;
+		}}
+              >
+                Monthly
+              </button>
+              <button
+                aria-pressed=${this.budgetYearly ? "true" : "false"}
+                @click=${() => {
+			this.budgetYearly = !0;
+		}}
+              >
+                Yearly
+              </button>
+            </span>
+          </h3>
+          <table>
+            <tbody>
+              <tr>
+                <th scope="row">Income (recurring, averaged)</th>
+                <td class="num">${n(e.income_monthly)}</td>
+              </tr>
+              <tr>
+                <th scope="row">Recurring bills (your share)</th>
+                <td class="num">${r(e.recurring_bill_share)}</td>
+              </tr>
+              <tr>
+                <th scope="row">Planned goal contributions</th>
+                <td class="num">${r(e.planned_goals)}</td>
+              </tr>
+              <tr>
+                <th scope="row">Left over per ${this.budgetYearly ? "year" : "month"}</th>
+                <td class="num leftover">${n(e.leftover_monthly)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+        <section aria-label="This month view">
+          <h3>This month</h3>
+          <table>
+            <tbody>
+              <tr>
+                <th scope="row">Income (recurring)</th>
+                <td class="num">${R(e.income_monthly)}</td>
+              </tr>
+              <tr>
+                <th scope="row">One-off income</th>
+                <td class="num">${R(e.one_off_income)}</td>
+              </tr>
+              <tr>
+                <th scope="row">Recurring bills (your share)</th>
+                <td class="num">${r(e.recurring_bill_share)}</td>
+              </tr>
+              <tr>
+                <th scope="row">One-off bills (your share)</th>
+                <td class="num">${r(e.one_off_bill_share)}</td>
+              </tr>
+              <tr>
+                <th scope="row">Planned goal contributions</th>
+                <td class="num">${r(e.planned_goals)}</td>
+              </tr>
+              <tr>
+                <th scope="row">Left over this month</th>
+                <td class="num leftover">${R(e.leftover_this_month)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+      </div>
+      <hp-sankey .income=${e.income_monthly} .outflows=${i}></hp-sankey>
+      <p class="meta">
+        Where the monthly income goes. The two tables above are this chart's text alternative.
+      </p>
     `;
 	}
 	render() {
@@ -3567,7 +4347,7 @@ var W = class extends O {
       ${n.error === null ? "" : S`<p class="banner" role="alert">
               ${n.error} <button @click=${() => t.setError(null)}>Dismiss</button>
             </p>`}
-      ${this.summary()}
+      ${this.summary()} ${this.leftOver()}
 
       <h2>Your income</h2>
       ${i.length === 0 ? S`<div class="empty">
@@ -3651,7 +4431,7 @@ var W = class extends O {
 			};
 		}}
                 >
-                  ${qe.map((e) => S`<option value=${e.name}>${e.label}</option>`)}
+                  ${Je.map((e) => S`<option value=${e.name}>${e.label}</option>`)}
                 </select>
               </div>`}
         <div class="field">
@@ -3711,7 +4491,7 @@ var W = class extends O {
       <li class="card">
         <div class="row">
           <span class="name">${e.name}</span>
-          <span class="amount">${I(e.amount)}</span>
+          <span class="amount">${R(e.amount)}</span>
         </div>
         <div class="meta">
           ${t} · from ${e.anchor_date}
@@ -3743,491 +4523,14 @@ var W = class extends O {
     `;
 	}
 };
-L([A({ attribute: !1 })], W.prototype, "ctx", void 0), L([j()], W.prototype, "form", void 0), L([j()], W.prototype, "editorOpen", void 0), L([j()], W.prototype, "confirmingDelete", void 0), L([j()], W.prototype, "confirmingEnd", void 0), L([j()], W.prototype, "error", void 0), L([j()], W.prototype, "saving", void 0), W = L([k("screen-my-money")], W);
-// src/charts/palette.ts
-var G = {
-	glaze: "#2A7D99",
-	teal: "#2A9D8F",
-	honey: "#C77F1A",
-	berry: "#B4436C",
-	plum: "#7C69B0",
-	moss: "#6F8F3F"
-}, yt = [
-	G.glaze,
-	G.teal,
-	G.honey,
-	G.berry,
-	G.plum,
-	G.moss
-];
-function K(e) {
-	let t = 0x811c9dc5;
-	for (let n of e.toLowerCase()) t ^= n.codePointAt(0), t = Math.imul(t, 16777619);
-	return yt[Math.abs(t) % yt.length] ?? G.glaze;
-}
-// src/charts/geometry.ts
-function bt(e, t, n, r) {
-	let i = r * Math.PI / 180;
-	return {
-		x: e + n * Math.sin(i),
-		y: t - n * Math.cos(i)
-	};
-}
-function xt(e, t, n, r, i) {
-	let a = i - r;
-	if (a >= 360) return null;
-	let o = bt(e, t, n, r), s = bt(e, t, n, i), c = +(a > 180);
-	return `M ${q(o.x)} ${q(o.y)} A ${n} ${n} 0 ${c} 1 ${q(s.x)} ${q(s.y)}`;
-}
-function q(e) {
-	return Math.round(e * 100) / 100;
-}
-function St(e) {
-	let t = e.reduce((e, t) => e + Math.max(0, t), 0);
-	if (t <= 0) return null;
-	let n = 0;
-	return e.filter((e) => e > 0).map((e) => {
-		let r = e / t, i = n;
-		return n += r * 360, {
-			fraction: r,
-			startDeg: i,
-			endDeg: n
-		};
-	});
-}
-function Ct(e, t) {
-	let n = e.filter((e) => e.total > 0), r = n.reduce((e, t) => e + t.total, 0);
-	if (r <= 0 || n.length === 0) return [];
-	let i = [], a = t.y + t.height;
-	for (let e of n) {
-		let n = e.total / r * t.height;
-		a -= n;
-		let o = e.total > 0 ? Math.min(1, Math.max(0, e.paid / e.total)) : 0;
-		i.push({
-			y: a,
-			height: n,
-			paidWidth: o * t.width,
-			total: e.total,
-			paid: e.paid
-		});
-	}
-	return i;
-}
-function wt(e, t, n) {
-	if (e.length === 0) return [];
-	let r = Math.max(1, ...e.map((e) => t.reduce((t, n) => t + (e.by_category[n] ?? 0), 0))), i = n.width / e.length, a = i * .7;
-	return e.map((e, o) => {
-		let s = n.x + o * i + (i - a) / 2, c = n.y + n.height, l = [];
-		for (let i of t) {
-			let t = e.by_category[i] ?? 0;
-			if (t <= 0) continue;
-			let a = t / r * n.height;
-			c -= a, l.push({
-				category: i,
-				y: c,
-				height: a,
-				value: t
-			});
-		}
-		return {
-			x: s,
-			width: a,
-			segments: l
-		};
-	});
-}
-function Tt(e, t) {
-	if (e.length === 0) return [];
-	let n = Math.max(1, ...e), r = t.height / e.length, i = r * .7;
-	return e.map((e, a) => ({
-		y: t.y + a * r + (r - i) / 2,
-		height: i,
-		width: Math.max(0, e) / n * t.width,
-		value: e
-	}));
-}
-function Et(e, t, n, r, i) {
-	let a = (e + n) / 2;
-	return [
-		`M ${q(e)} ${q(t)}`,
-		`C ${q(a)} ${q(t)}, ${q(a)} ${q(r)}, ${q(n)} ${q(r)}`,
-		`L ${q(n)} ${q(r + i)}`,
-		`C ${q(a)} ${q(r + i)}, ${q(a)} ${q(t + i)}, ${q(e)} ${q(t + i)}`,
-		"Z"
-	].join(" ");
-}
-function Dt(e, t, n, r, i) {
-	let a = t.filter((e) => e.value > 0), o = a.reduce((e, t) => e + t.value, 0), s = Math.max(0, a.length - 1) * i, c = (n.height - s) / Math.max(1, Math.max(e, o)), l = Math.max(0, e) * c, u = {
-		y: n.y,
-		height: l
-	}, d = n.y, ee = [], te = 0, ne = [], f = n.x + r, re = n.x + n.width - r;
-	for (let e of a) {
-		let t = e.value * c, r = e.value * c;
-		ee.push({
-			label: e.label,
-			value: e.value,
-			y: d,
-			height: t
-		}), ne.push({
-			path: Et(f, n.y + te, re, d, r),
-			value: e.value
-		}), te += r, d += t + i;
-	}
-	return {
-		left: u,
-		rights: ee,
-		ribbons: ne
-	};
-}
-function Ot(e, t, n, r, i) {
-	let a = Math.max(1, Math.round(r)), o = Math.max(t, e + n * a, 1), s = [];
-	for (let t = 0; t <= a; t += 1) {
-		let r = e + n * t;
-		s.push({
-			x: i.x + t / a * i.width,
-			y: i.y + i.height * (1 - Math.min(r, o) / o)
-		});
-	}
-	return {
-		points: s,
-		targetY: i.y + i.height * (1 - t / o)
-	};
-}
-function kt(e) {
-	return e.map((e) => `${q(e.x)},${q(e.y)}`).join(" ");
-}
-// src/charts/charts.ts
-var J = o`
-  :host {
-    display: block;
-  }
-  svg {
-    display: block;
-    width: 100%;
-    height: auto;
-  }
-  text {
-    fill: var(--primary-text-color);
-    font-family: inherit;
-    font-variant-numeric: tabular-nums;
-  }
-`, At = class extends O {
-	constructor(...e) {
-		super(...e), this.categories = [], this.values = [];
-	}
-	static {
-		this.styles = J;
-	}
-	render() {
-		let e = this.categories.map((e, t) => ({
-			category: e,
-			value: Math.max(0, this.values[t] ?? 0)
-		})).filter((e) => e.value > 0), t = St(e.map((e) => e.value)), n = e.reduce((e, t) => e + t.value, 0), r = [];
-		t?.forEach((t, n) => {
-			let i = e[n];
-			i !== void 0 && r.push({
-				segment: t,
-				row: i
-			});
-		});
-		let i = n > 0 ? `Donut chart: ${e.length} categories totalling ${I(n)}.` : "Donut chart: nothing to show.";
-		return S`
-      <svg viewBox="0 0 120 120" role="img" aria-label=${i}>
-        <title>${i}</title>
-        ${t === null ? S`<circle
-                cx="60"
-                cy="60"
-                r="44"
-                fill="none"
-                stroke="var(--divider-color)"
-                stroke-width="16"
-              ></circle>` : r.map(({ segment: e, row: t }) => {
-			let n = e.endDeg - e.startDeg, r = this.colorFor(t.category);
-			return n >= 360 ? S`<circle
-                      cx="60"
-                      cy="60"
-                      r="44"
-                      fill="none"
-                      stroke=${r}
-                      stroke-width="16"
-                    >
-                      <title>${this.segmentTitle(t)}</title>
-                    </circle>` : S`<path
-                      d=${xt(60, 60, 44, e.startDeg, e.endDeg) ?? ""}
-                      fill="none"
-                      stroke=${r}
-                      stroke-width="16"
-                    >
-                      <title>${this.segmentTitle(t)}</title>
-                    </path>`;
-		})}
-      </svg>
-    `;
-	}
-	colorFor(e) {
-		return K(e);
-	}
-	segmentTitle(e) {
-		return `${e.category}: ${I(e.value)}`;
-	}
-};
-L([A({ type: Array })], At.prototype, "categories", void 0), L([A({ type: Array })], At.prototype, "values", void 0), At = L([k("hp-donut")], At);
-var jt = class extends O {
-	constructor(...e) {
-		super(...e), this.months = [], this.categories = [];
-	}
-	static {
-		this.styles = J;
-	}
-	render() {
-		let e = wt(this.months, this.categories, {
-			x: 8,
-			y: 8,
-			width: 344,
-			height: 148
-		}), t = `Stacked bar chart: bill totals per category for ${this.months.length} months.`;
-		return S`
-      <svg viewBox="0 0 360 190" role="img" aria-label=${t}>
-        <title>${t}</title>
-        <line
-          x1="8"
-          y1="156"
-          x2="352"
-          y2="156"
-          stroke="var(--divider-color)"
-          stroke-width="1"
-        ></line>
-        ${e.map((e, t) => {
-			let n = this.months[t], r = n?.total ?? 0, i = this.categories.map((e) => ({
-				category: e,
-				value: n?.by_category[e] ?? 0
-			})).filter((e) => e.value > 0).map((e) => `${e.category} ${I(e.value)}`).join(", ");
-			return S`
-            <g>
-              <title>
-                ${n ? Ke(n.year, n.month) : ""}:
-                ${I(r)}${i === "" ? "" : ` (${i})`}
-              </title>
-              ${e.segments.map((t) => S`<rect
-                    x=${e.x}
-                    y=${t.y}
-                    width=${e.width}
-                    height=${t.height}
-                    fill=${K(t.category)}
-                  ></rect>`)}
-              <text x=${e.x + e.width / 2} y="172" text-anchor="middle" font-size="9">
-                ${n ? Ke(n.year, n.month).slice(0, 3) : ""}
-              </text>
-            </g>
-          `;
-		})}
-      </svg>
-    `;
-	}
-};
-L([A({ type: Array })], jt.prototype, "months", void 0), L([A({ type: Array })], jt.prototype, "categories", void 0), jt = L([k("hp-stacked-bars")], jt);
-var Mt = class extends O {
-	constructor(...e) {
-		super(...e), this.rows = [];
-	}
-	static {
-		this.styles = J;
-	}
-	render() {
-		let e = Math.max(1, this.rows.length) * 36 + 8, t = Tt(this.rows.map((e) => e.value), {
-			x: 100,
-			y: 4,
-			width: 140,
-			height: e - 8
-		}), n = [];
-		t.forEach((e, t) => {
-			let r = this.rows[t];
-			r !== void 0 && n.push({
-				bar: e,
-				row: r
-			});
-		});
-		let r = `Bar chart: ${this.rows.length} members' shares.`;
-		return S`
-      <svg viewBox=${`0 0 320 ${e}`} role="img" aria-label=${r}>
-        <title>${r}</title>
-        ${n.map(({ bar: e, row: t }) => S`
-            <g>
-              <title>${t.label}: ${I(e.value)}</title>
-              <text x="92" y=${e.y + e.height / 2 + 4} text-anchor="end" font-size="11">
-                ${t.label}
-              </text>
-              <rect
-                x="100"
-                y=${e.y}
-                width=${Math.max(e.width, e.value > 0 ? 2 : 0)}
-                height=${e.height}
-                rx="3"
-                fill=${t.colour}
-              ></rect>
-              <text x="248" y=${e.y + e.height / 2 + 4} font-size="11">
-                ${I(e.value)}
-              </text>
-            </g>
-          `)}
-      </svg>
-    `;
-	}
-};
-L([A({ type: Array })], Mt.prototype, "rows", void 0), Mt = L([k("hp-member-bars")], Mt);
-var Nt = class extends O {
-	constructor(...e) {
-		super(...e), this.income = 0, this.outflows = [];
-	}
-	static {
-		this.styles = J;
-	}
-	render() {
-		let e = Dt(this.income, this.outflows.map((e) => ({
-			label: e.label,
-			value: e.value
-		})), {
-			x: 96,
-			y: 20,
-			width: 268,
-			height: 180
-		}, 12, 10), t = this.income > 0 || e.rights.length > 0 ? `Sankey chart: ${I(this.income)} of income into ${e.rights.length} destinations.` : "Sankey chart: nothing flowing this month.";
-		return S`
-      <svg viewBox="0 0 480 220" role="img" aria-label=${t}>
-        <title>${t}</title>
-        ${e.ribbons.map((e, t) => S`<path
-              d=${e.path}
-              fill=${this.outflows[t]?.colour ?? G.glaze}
-              opacity="0.45"
-            >
-              <title>${this.outflows[t]?.label ?? ""}: ${I(e.value)}</title>
-            </path>`)}
-        <rect
-          x="96"
-          y=${e.left.y}
-          width="12"
-          height=${Math.max(e.left.height, this.income > 0 ? 2 : 0)}
-          rx="3"
-          fill=${G.glaze}
-        >
-          <title>Income: ${I(this.income)} per month</title>
-        </rect>
-        <text
-          x="88"
-          y=${e.left.y + e.left.height / 2 + 4}
-          text-anchor="end"
-          font-size="12"
-        >
-          Income
-        </text>
-        ${e.rights.map((e, t) => S`<g>
-              <rect
-                x="364"
-                y=${e.y}
-                width="12"
-                height=${Math.max(e.height, 2)}
-                rx="3"
-                fill=${this.outflows[t]?.colour ?? G.glaze}
-              >
-                <title>${e.label}: ${I(e.value)}</title>
-              </rect>
-              <text x="384" y=${e.y + e.height / 2 + 4} font-size="12">
-                ${e.label} ${I(e.value)}
-              </text>
-            </g>`)}
-      </svg>
-    `;
-	}
-};
-L([A({ type: Number })], Nt.prototype, "income", void 0), L([A({ type: Array })], Nt.prototype, "outflows", void 0), Nt = L([k("hp-sankey")], Nt);
-var Y = class extends O {
-	constructor(...e) {
-		super(...e), this.fraction = 0, this.colour = G.teal, this.caption = "";
-	}
-	static {
-		this.styles = J;
-	}
-	render() {
-		let e = Math.min(1, Math.max(0, this.fraction)), t = `${Math.round(e * 100)}%`, n = this.caption === "" ? t : this.caption, r = `Progress ring: ${n}.`, i = e >= 1 ? null : xt(60, 60, 48, 0, Math.max(e * 360, .01));
-		return S`
-      <svg viewBox="0 0 120 120" role="img" aria-label=${r}>
-        <title>${r}</title>
-        <circle
-          cx="60"
-          cy="60"
-          r="48"
-          fill="none"
-          stroke="var(--divider-color)"
-          stroke-width="10"
-        ></circle>
-        ${e >= 1 ? S`<circle
-                cx="60"
-                cy="60"
-                r="48"
-                fill="none"
-                stroke=${this.colour}
-                stroke-width="10"
-              ></circle>` : S`<path
-                d=${i ?? ""}
-                fill="none"
-                stroke=${this.colour}
-                stroke-width="10"
-                stroke-linecap="round"
-              ></path>`}
-        <text x="60" y="66" text-anchor="middle" font-size="20">${n}</text>
-      </svg>
-    `;
-	}
-};
-L([A({ type: Number })], Y.prototype, "fraction", void 0), L([A({ type: String })], Y.prototype, "colour", void 0), L([A({ type: String })], Y.prototype, "caption", void 0), Y = L([k("hp-ring")], Y);
-var X = class extends O {
-	constructor(...e) {
-		super(...e), this.saved = 0, this.target = 0, this.monthly = 0, this.months = 1;
-	}
-	static {
-		this.styles = J;
-	}
-	render() {
-		let e = Ot(this.saved, this.target, this.monthly, this.months, {
-			x: 8,
-			y: 8,
-			width: 304,
-			height: 88
-		}), t = `Projection line: ${I(this.saved)} saved of ${I(this.target)} over ${this.months} months.`;
-		return S`
-      <svg viewBox="0 0 320 120" role="img" aria-label=${t}>
-        <title>${t}</title>
-        <line
-          x1="8"
-          y1=${e.targetY}
-          x2="312"
-          y2=${e.targetY}
-          stroke=${G.berry}
-          stroke-width="1.5"
-          stroke-dasharray="5 4"
-        ></line>
-        <polyline
-          points=${kt(e.points)}
-          fill="none"
-          stroke=${G.glaze}
-          stroke-width="2.5"
-          stroke-linejoin="round"
-        ></polyline>
-        <text x="312" y=${e.targetY - 5} text-anchor="end" font-size="10">
-          Target ${I(this.target)}
-        </text>
-      </svg>
-    `;
-	}
-};
-L([A({ type: Number })], X.prototype, "saved", void 0), L([A({ type: Number })], X.prototype, "target", void 0), L([A({ type: Number })], X.prototype, "monthly", void 0), L([A({ type: Number })], X.prototype, "months", void 0), X = L([k("hp-projection")], X);
+B([A({ attribute: !1 })], X.prototype, "ctx", void 0), B([j()], X.prototype, "form", void 0), B([j()], X.prototype, "editorOpen", void 0), B([j()], X.prototype, "confirmingDelete", void 0), B([j()], X.prototype, "confirmingEnd", void 0), B([j()], X.prototype, "error", void 0), B([j()], X.prototype, "saving", void 0), B([j()], X.prototype, "budgetYearly", void 0), X = B([k("screen-my-money")], X);
 // src/charts/pot.ts
-var Pt = {
+var Ft = {
 	x: 52,
 	y: 42,
 	width: 96,
 	height: 196
-}, Ft = "M 52 42 H 148 V 206 Q 148 238 116 238 H 84 Q 52 238 52 206 Z", It = "M 44 34 H 156 V 210 Q 156 246 120 246 H 80 Q 44 246 44 210 Z", Z = class extends O {
+}, It = "M 52 42 H 148 V 206 Q 148 238 116 238 H 84 Q 52 238 52 206 Z", Lt = "M 44 34 H 156 V 210 Q 156 246 120 246 H 80 Q 44 246 44 210 Z", Z = class extends O {
 	constructor(...e) {
 		super(...e), this.categories = [], this.total = 0, this.paid = 0, this.clipId = `hp-pot-${Math.random().toString(36).slice(2, 10)}`;
 	}
@@ -4245,10 +4548,10 @@ var Pt = {
   `;
 	}
 	render() {
-		let e = this.categories.filter((e) => e.total > 0), t = Ct(e.map((e) => ({
+		let e = this.categories.filter((e) => e.total > 0), t = at(e.map((e) => ({
 			total: e.total,
 			paid: e.paid
-		})), Pt), n = [];
+		})), Ft), n = [];
 		e.forEach((e, r) => {
 			let i = t[r];
 			i !== void 0 && n.push({
@@ -4256,45 +4559,45 @@ var Pt = {
 				layer: i
 			});
 		});
-		let r = this.total > 0 ? `The pot: ${I(this.paid)} paid of ${I(this.total)} due this month.` : "The pot: nothing due this month.";
+		let r = this.total > 0 ? `The pot: ${R(this.paid)} paid of ${R(this.total)} due this month.` : "The pot: nothing due this month.";
 		return S`
       <svg viewBox="0 0 200 260" role="img" aria-label=${r}>
         <title>${r}</title>
         <defs>
           <clipPath id=${this.clipId}>
-            <path d=${Ft}></path>
+            <path d=${It}></path>
           </clipPath>
         </defs>
         <g clip-path="url(#${this.clipId})">
           ${n.map((e) => S`
               <g>
                 <title>
-                  ${e.category}: ${I(e.layer.paid)} paid of
-                  ${I(e.layer.total)}
+                  ${e.category}: ${R(e.layer.paid)} paid of
+                  ${R(e.layer.total)}
                 </title>
                 <rect
-                  x=${Pt.x}
+                  x=${Ft.x}
                   y=${e.layer.y}
-                  width=${Pt.width}
+                  width=${Ft.width}
                   height=${e.layer.height}
                   fill="none"
-                  stroke=${K(e.category)}
+                  stroke=${I(e.category)}
                   stroke-width="1.5"
                   stroke-dasharray="4 3"
                 ></rect>
                 <rect
-                  x=${Pt.x}
+                  x=${Ft.x}
                   y=${e.layer.y}
                   width=${e.layer.paidWidth}
                   height=${e.layer.height}
-                  fill=${K(e.category)}
+                  fill=${I(e.category)}
                   opacity="0.85"
                 ></rect>
               </g>
             `)}
         </g>
         <path
-          d=${It}
+          d=${Lt}
           fill="none"
           stroke="var(--divider-color)"
           stroke-width="3"
@@ -4314,9 +4617,9 @@ var Pt = {
     `;
 	}
 };
-L([A({ type: Array })], Z.prototype, "categories", void 0), L([A({ type: Number })], Z.prototype, "total", void 0), L([A({ type: Number })], Z.prototype, "paid", void 0), Z = L([k("hp-pot")], Z);
+B([A({ type: Array })], Z.prototype, "categories", void 0), B([A({ type: Number })], Z.prototype, "total", void 0), B([A({ type: Number })], Z.prototype, "paid", void 0), Z = B([k("hp-pot")], Z);
 // src/screens/overview.ts
-var Lt = [
+var Rt = [
 	"January",
 	"February",
 	"March",
@@ -4329,7 +4632,7 @@ var Lt = [
 	"October",
 	"November",
 	"December"
-], Rt = class extends O {
+], zt = class extends O {
 	constructor(...e) {
 		super(...e), this.ctx = null, this.unsubscribe = null;
 	}
@@ -4522,17 +4825,17 @@ var Lt = [
 	}
 	renderEntry(e, t) {
 		let n = e.shares[t] ?? 0, r;
-		return r = e.skipped ? S`<span class="badge">Skipped</span>` : e.paid[t] === void 0 ? e.due_date < F() ? S`<span class="badge overdue">Overdue</span>` : e.due_date <= We(7) ? S`<span class="badge soon">Due soon</span>` : S`<span class="badge">Due</span>` : S`<span class="badge paid">Paid ✓</span>`, S`
+		return r = e.skipped ? S`<span class="badge">Skipped</span>` : e.paid[t] === void 0 ? e.due_date < L() ? S`<span class="badge overdue">Overdue</span>` : e.due_date <= Ge(7) ? S`<span class="badge soon">Due soon</span>` : S`<span class="badge">Due</span>` : S`<span class="badge paid">Paid ✓</span>`, S`
       <li class="row">
         <span class="name">${e.name}</span>
         <span class="meta">${e.due_date}</span>
-        <span class="meta">${I(n)}</span>
+        <span class="meta">${R(n)}</span>
         ${r}
       </li>
     `;
 	}
 	renderRing(e) {
-		let t = e.target > 0 ? e.saved / e.target : 0, n = e.overdue ? G.berry : G.teal;
+		let t = e.target > 0 ? e.saved / e.target : 0, n = e.overdue ? F.berry : F.teal;
 		return S`
       <figure>
         <button
@@ -4556,7 +4859,7 @@ var Lt = [
         </div>
       `;
 		if (r !== null && r.member !== null && !r.member.active) return S`<div class="empty"><p>HomePot is turned off for you.</p></div>`;
-		let i = n.pot, a = r?.member?.id ?? "", o = i === null ? "This month" : `${Lt[i.month - 1]} ${i.year}`, s = [...n.entries].sort((e, t) => e.due_date.localeCompare(t.due_date)), c = n.goals.filter((e) => !e.archived), l = i?.categories ?? [], u = [...new Set(n.trends.flatMap((e) => Object.keys(e.by_category)))].sort();
+		let i = n.pot, a = r?.member?.id ?? "", o = i === null ? "This month" : `${Rt[i.month - 1]} ${i.year}`, s = [...n.entries].sort((e, t) => e.due_date.localeCompare(t.due_date)), c = n.goals.filter((e) => !e.archived), l = i?.categories ?? [], u = [...new Set(n.trends.flatMap((e) => Object.keys(e.by_category)))].sort();
 		return S`
       ${n.error === null ? "" : S`<p class="banner" role="alert">
               ${n.error}
@@ -4571,10 +4874,10 @@ var Lt = [
                   .paid=${i?.paid ?? 0}
                 ></hp-pot>
                 <p class="pot-figure">
-                  <span class="big">${I(i?.paid ?? 0)}</span>
+                  <span class="big">${R(i?.paid ?? 0)}</span>
                   <span class="sub">
-                    paid of ${I(i?.total ?? 0)} due
-                    ${i !== null && i.total > 0 ? S`· ${I(i.total - i.paid)} still to pay` : ""}
+                    paid of ${R(i?.total ?? 0)} due
+                    ${i !== null && i.total > 0 ? S`· ${R(i.total - i.paid)} still to pay` : ""}
                   </span>
                 </p>
                 ${i !== null && i.total > 0 ? S`<details>
@@ -4591,9 +4894,9 @@ var Lt = [
                           <tbody>
                             ${i.categories.map((e) => S`<tr>
                                   <td>${e.category}</td>
-                                  <td class="num">${I(e.total)}</td>
-                                  <td class="num">${I(e.paid)}</td>
-                                  <td class="num">${I(e.total - e.paid)}</td>
+                                  <td class="num">${R(e.total)}</td>
+                                  <td class="num">${R(e.paid)}</td>
+                                  <td class="num">${R(e.total - e.paid)}</td>
                                 </tr>`)}
                           </tbody>
                         </table>
@@ -4647,9 +4950,9 @@ var Lt = [
                         ${l.map((e) => S`<li>
                               <span
                                 class="swatch"
-                                style="background:${K(e.category)}"
+                                style="background:${I(e.category)}"
                               ></span>
-                              ${e.category} · ${I(e.total)}
+                              ${e.category} · ${R(e.total)}
                             </li>`)}
                       </ul>` : S`<div class="empty"><p>No categories yet.</p></div>`}
               </section>
@@ -4664,7 +4967,7 @@ var Lt = [
                         ${u.map((e) => S`<li>
                               <span
                                 class="swatch"
-                                style="background:${K(e)}"
+                                style="background:${I(e)}"
                               ></span>
                               ${e}
                             </li>`)}
@@ -4681,10 +4984,10 @@ var Lt = [
                     </thead>
                     <tbody>
                       ${n.trends.map((e) => {
-			let t = Object.entries(e.by_category).map(([e, t]) => `${e} ${I(t)}`).join(", ");
+			let t = Object.entries(e.by_category).map(([e, t]) => `${e} ${R(t)}`).join(", ");
 			return S`<tr>
-                          <td>${Lt[e.month - 1]} ${e.year}</td>
-                          <td class="num">${I(e.total)}</td>
+                          <td>${Rt[e.month - 1]} ${e.year}</td>
+                          <td class="num">${R(e.total)}</td>
                           <td>${t}</td>
                         </tr>`;
 		})}
@@ -4696,9 +4999,9 @@ var Lt = [
     `;
 	}
 };
-L([A({ attribute: !1 })], Rt.prototype, "ctx", void 0), Rt = L([k("screen-overview")], Rt);
+B([A({ attribute: !1 })], zt.prototype, "ctx", void 0), zt = B([k("screen-overview")], zt);
 // src/screens/settings.ts
-var zt = [
+var Bt = [
 	"#e63946",
 	"#f4a261",
 	"#2a9d8f",
@@ -4709,7 +5012,7 @@ var zt = [
 	"#00f5d4"
 ], Q = class extends O {
 	constructor(...e) {
-		super(...e), this.ctx = null, this.displayName = "", this.colour = zt[0], this.shareIncome = !1, this.remindDays = 3, this.remindTime = "09:00", this.initialised = !1, this.saving = !1, this.saved = !1, this.error = null, this.candidates = [], this.fullMembers = [], this.pendingToggle = null, this.confirmingErase = null, this.unsubscribe = null;
+		super(...e), this.ctx = null, this.displayName = "", this.colour = Bt[0], this.shareIncome = !1, this.remindDays = 3, this.remindTime = "09:00", this.initialised = !1, this.saving = !1, this.saved = !1, this.error = null, this.candidates = [], this.fullMembers = [], this.pendingToggle = null, this.confirmingErase = null, this.unsubscribe = null;
 	}
 	static {
 		this.styles = o`
@@ -5042,7 +5345,7 @@ var zt = [
         <div class="field">
           <label id="colour-label">Colour</label>
           <div class="swatches" role="group" aria-labelledby="colour-label">
-            ${zt.map((e) => S`
+            ${Bt.map((e) => S`
                 <button
                   class="swatch"
                   style="background:${e}"
@@ -5161,9 +5464,9 @@ var zt = [
     `;
 	}
 };
-L([A({ attribute: !1 })], Q.prototype, "ctx", void 0), L([j()], Q.prototype, "displayName", void 0), L([j()], Q.prototype, "colour", void 0), L([j()], Q.prototype, "shareIncome", void 0), L([j()], Q.prototype, "remindDays", void 0), L([j()], Q.prototype, "remindTime", void 0), L([j()], Q.prototype, "initialised", void 0), L([j()], Q.prototype, "saving", void 0), L([j()], Q.prototype, "saved", void 0), L([j()], Q.prototype, "error", void 0), L([j()], Q.prototype, "candidates", void 0), L([j()], Q.prototype, "fullMembers", void 0), L([j()], Q.prototype, "pendingToggle", void 0), L([j()], Q.prototype, "confirmingErase", void 0), Q = L([k("screen-settings")], Q);
+B([A({ attribute: !1 })], Q.prototype, "ctx", void 0), B([j()], Q.prototype, "displayName", void 0), B([j()], Q.prototype, "colour", void 0), B([j()], Q.prototype, "shareIncome", void 0), B([j()], Q.prototype, "remindDays", void 0), B([j()], Q.prototype, "remindTime", void 0), B([j()], Q.prototype, "initialised", void 0), B([j()], Q.prototype, "saving", void 0), B([j()], Q.prototype, "saved", void 0), B([j()], Q.prototype, "error", void 0), B([j()], Q.prototype, "candidates", void 0), B([j()], Q.prototype, "fullMembers", void 0), B([j()], Q.prototype, "pendingToggle", void 0), B([j()], Q.prototype, "confirmingErase", void 0), Q = B([k("screen-settings")], Q);
 // src/homepot-panel.ts
-var Bt = {
+var Vt = {
 	overview: "HomePot",
 	bills: "Bills",
 	"bill-edit": "Bill",
@@ -5171,7 +5474,7 @@ var Bt = {
 	settings: "Settings",
 	goals: "Goals",
 	"not-found": "HomePot"
-}, Vt = [
+}, Ht = [
 	{
 		screen: "overview",
 		label: "Overview",
@@ -5461,7 +5764,7 @@ var Bt = {
 		return S`
       <div class="layout">
         <nav class="rail" aria-label="HomePot sections">
-          ${Vt.map((e) => this.renderNavButton(e))}
+          ${Ht.map((e) => this.renderNavButton(e))}
           ${this.renderNavButton({
 			screen: "settings",
 			label: "Settings",
@@ -5472,7 +5775,7 @@ var Bt = {
           <header>
             ${this.narrow ? S`<button aria-label="Open menu" @click=${this.toggleMenu}>☰</button>` : ""}
             ${e.screen === "bill-edit" ? S`<button aria-label="Back" @click=${() => this.goBack()}>←</button>` : ""}
-            <h1>${Bt[e.screen]}</h1>
+            <h1>${Vt[e.screen]}</h1>
             <div class="options">
               <button
                 aria-label="Options"
@@ -5514,7 +5817,7 @@ var Bt = {
         </div>
       </div>
       <nav class="bar" aria-label="HomePot sections">
-        ${Vt.map((e) => this.renderNavButton(e))}
+        ${Ht.map((e) => this.renderNavButton(e))}
       </nav>
     `;
 	}
@@ -5532,8 +5835,8 @@ var Bt = {
     `;
 	}
 };
-L([A({ attribute: !1 })], $.prototype, "hass", void 0), L([A({
+B([A({ attribute: !1 })], $.prototype, "hass", void 0), B([A({
 	type: Boolean,
 	reflect: !0
-})], $.prototype, "narrow", void 0), L([A({ attribute: !1 })], $.prototype, "route", void 0), L([j()], $.prototype, "store", void 0), L([j()], $.prototype, "currentPath", void 0), L([j()], $.prototype, "optionsOpen", void 0), L([j()], $.prototype, "offline", void 0), $ = L([k("homepot-panel")], $);
+})], $.prototype, "narrow", void 0), B([A({ attribute: !1 })], $.prototype, "route", void 0), B([j()], $.prototype, "store", void 0), B([j()], $.prototype, "currentPath", void 0), B([j()], $.prototype, "optionsOpen", void 0), B([j()], $.prototype, "offline", void 0), $ = B([k("homepot-panel")], $);
 export { $ as HomePotPanel };

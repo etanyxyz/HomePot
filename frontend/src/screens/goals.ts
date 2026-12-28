@@ -13,13 +13,22 @@ import { LitElement, css, html, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 
 import { HomePotApiError } from "../api";
+import { FILLS } from "../charts/palette";
+// Side-effect import registers the chart elements.
+import "../charts/charts";
 import type { ScreenContext } from "../context";
 import "../components/dialog";
 import "../components/money-input";
 import "../components/split-editor";
 import { todayIso } from "../dates";
 import { formatMoney } from "../money";
-import { goalSplitProblem, monthLabel, monthValueToIso, progressPercent } from "../goals";
+import {
+  goalSplitProblem,
+  monthLabel,
+  monthValueToIso,
+  monthsUntil,
+  progressPercent,
+} from "../goals";
 import type { Contribution, Goal, Split } from "../types";
 
 interface GoalForm {
@@ -149,31 +158,27 @@ export class ScreenGoals extends LitElement {
     }
     .progress {
       margin-top: 8px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
     }
-    .bar {
-      height: 8px;
-      border-radius: 4px;
-      background: color-mix(in srgb, var(--divider-color) 60%, transparent);
-      overflow: hidden;
-    }
-    .fill {
-      height: 100%;
-      border-radius: 4px;
-      background: var(--primary-color, #1f6f8b);
-    }
-    .fill.done {
-      background: var(--success-color, #2a9d8f);
+    .progress hp-ring {
+      width: 96px;
+      flex: none;
     }
     .figures {
       display: flex;
       flex-wrap: wrap;
       gap: 4px 16px;
-      margin-top: 8px;
+      margin-top: 0;
       font-size: 0.875rem;
       font-variant-numeric: tabular-nums;
     }
     .figures .suggested {
       font-weight: 600;
+    }
+    .projection {
+      margin-top: 8px;
     }
     .shares {
       display: flex;
@@ -552,6 +557,36 @@ export class ScreenGoals extends LitElement {
 
   // --- rendering ---------------------------------------------------------------
 
+  /**
+   * The projection line (plan §5 Goals chart): where the goal lands if
+   * contributions follow the suggested monthly rate. Hidden once the
+   * target is reached or the date has passed — a projection of a past
+   * deadline is not a projection.
+   */
+  private renderProjection(goal: Goal, reached: boolean): TemplateResult {
+    if (reached || goal.overdue || goal.suggested_monthly <= 0) {
+      return html``;
+    }
+    const months = monthsUntil(goal.target_date, new Date());
+    if (months < 1) {
+      return html``;
+    }
+    return html`
+      <div class="projection">
+        <hp-projection
+          .saved=${goal.saved}
+          .target=${goal.target}
+          .monthly=${goal.suggested_monthly}
+          .months=${months}
+        ></hp-projection>
+        <p class="meta">
+          Projection at the suggested ${formatMoney(goal.suggested_monthly)}/month over ${months}
+          month${months === 1 ? "" : "s"}.
+        </p>
+      </div>
+    `;
+  }
+
   private renderGoal(goal: Goal): TemplateResult {
     const ctx = this.ctx;
     if (ctx === null) {
@@ -583,13 +618,11 @@ export class ScreenGoals extends LitElement {
           Target ${formatMoney(goal.target)} by ${monthLabel(goal.target_date)}
         </div>
         <div class="progress">
-          <div
-            class="bar"
-            role="img"
-            aria-label=${`${formatMoney(goal.saved)} of ${formatMoney(goal.target)} saved (${percent}%)`}
-          >
-            <div class="fill ${reached ? "done" : ""}" style="width:${percent}%"></div>
-          </div>
+          <hp-ring
+            .fraction=${goal.target > 0 ? goal.saved / goal.target : 0}
+            .colour=${goal.overdue ? FILLS.berry : FILLS.teal}
+            .caption=${`${percent}%`}
+          ></hp-ring>
           <div class="figures">
             <span>${formatMoney(goal.saved)} of ${formatMoney(goal.target)}</span>
             ${
@@ -617,6 +650,7 @@ export class ScreenGoals extends LitElement {
               </div>`
             : ""
         }
+        ${this.renderProjection(goal, reached)}
         <div class="actions">
           ${
             goal.archived

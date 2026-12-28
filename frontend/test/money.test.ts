@@ -50,6 +50,12 @@ describe("formatPence / formatMoney", () => {
     expect(formatMoney(123456)).toBe("£1,234.56");
   });
 
+  it("puts the minus before the currency symbol", () => {
+    expect(formatMoney(-50000)).toBe("-£500.00");
+    expect(formatMoney(-123456)).toBe("-£1,234.56");
+    expect(formatPence(-50000)).toBe("-500.00");
+  });
+
   it("round-trips through parseMoney", () => {
     for (const pence of [0, 1, 99, 100, 123456, 999999, 123456789]) {
       expect(parseMoney(formatPence(pence))).toBe(pence);

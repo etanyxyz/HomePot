@@ -50,9 +50,10 @@ export function formatPence(pence: number): string {
   return `${sign}${whole}.${frac}`;
 }
 
-/** Format pence with a currency symbol: ``£1,234.56``. */
+/** Format pence with a currency symbol: ``£1,234.56``; ``-£500.00``. */
 export function formatMoney(pence: number): string {
-  return `£${formatPence(pence)}`;
+  const sign = pence < 0 ? "-" : "";
+  return `${sign}£${formatPence(Math.abs(Math.trunc(pence)))}`;
 }
 
 /**

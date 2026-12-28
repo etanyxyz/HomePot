@@ -11,6 +11,10 @@
 import { LitElement, css, html, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 
+import { categoryColor } from "../charts/palette";
+import type { MemberBarRow } from "../charts/charts";
+// Side-effect import registers the chart elements.
+import "../charts/charts";
 import type { ScreenContext } from "../context";
 import { todayIso, daysFromNowIso } from "../dates";
 import { formatMoney } from "../money";
@@ -233,6 +237,76 @@ export class ScreenBills extends LitElement {
       border: 1px solid var(--error-color, #b4436c);
       font-size: 0.875rem;
     }
+    .glance {
+      display: grid;
+      gap: 16px;
+      margin: 8px 0 16px;
+    }
+    @media (min-width: 900px) {
+      .glance {
+        grid-template-columns: 1fr 1fr;
+        align-items: start;
+      }
+    }
+    .glance section {
+      background: var(--card-background-color);
+      border: 1px solid var(--divider-color);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .glance h3 {
+      font-size: 0.9375rem;
+      font-weight: 600;
+      margin: 0 0 8px;
+    }
+    .legend {
+      list-style: none;
+      margin: 12px 0 0;
+      padding: 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      font-size: 0.8125rem;
+    }
+    .legend .swatch {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      margin-right: 6px;
+      vertical-align: -1px;
+    }
+    .glance details,
+    .at-glance-details {
+      margin: 8px 0 16px;
+      font-size: 0.875rem;
+    }
+    .glance summary,
+    .at-glance-details summary {
+      cursor: pointer;
+      min-height: 44px;
+      line-height: 44px;
+    }
+    .glance table,
+    .at-glance-details table {
+      border-collapse: collapse;
+      width: 100%;
+      font-variant-numeric: tabular-nums;
+    }
+    .glance th,
+    .glance td,
+    .at-glance-details th,
+    .at-glance-details td {
+      text-align: left;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--divider-color);
+    }
+    .glance td.num,
+    .glance th.num,
+    .at-glance-details td.num,
+    .at-glance-details th.num {
+      text-align: right;
+    }
     button:focus-visible,
     a:focus-visible {
       outline: 2px solid var(--primary-color, #1f6f8b);
@@ -436,6 +510,116 @@ export class ScreenBills extends LitElement {
     `;
   }
 
+  /**
+   * The viewed month at a glance (plan §5 charts): a donut by category
+   * and a bar per member share, both computed from the month's entries
+   * (household-level; the list filters do not apply). The tables in
+   * the collapsed details are the charts' text alternative.
+   */
+  private atGlance(year: number, month: number): TemplateResult {
+    const ctx = this.ctx;
+    if (ctx === null) {
+      return html``;
+    }
+    const { entries, roster } = ctx.store.state;
+    const byCategory = new Map<string, number>();
+    const byMember = new Map<string, number>();
+    for (const entry of entries) {
+      if (entry.skipped) {
+        continue;
+      }
+      let total = 0;
+      for (const [memberId, pence] of Object.entries(entry.shares)) {
+        total += pence;
+        byMember.set(memberId, (byMember.get(memberId) ?? 0) + pence);
+      }
+      byCategory.set(entry.category, (byCategory.get(entry.category) ?? 0) + total);
+    }
+    if (byCategory.size === 0) {
+      return html``;
+    }
+    const categories = [...byCategory.entries()].sort(
+      (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
+    );
+    const members: MemberBarRow[] = roster
+      .filter((member) => member.active)
+      .map((member) => ({
+        label: member.display_name,
+        value: byMember.get(member.id) ?? 0,
+        colour: member.colour,
+      }));
+    // Erased members' past shares still exist (plan §4); show them as
+    // "Former member" rather than hiding money.
+    const known = new Set(roster.map((member) => member.id));
+    for (const [memberId, value] of byMember) {
+      if (!known.has(memberId)) {
+        members.push({ label: "Former member", value, colour: "#888888" });
+      }
+    }
+    return html`
+      <h2>${MONTH_NAMES[month - 1]} ${year} at a glance</h2>
+      <div class="glance">
+        <section aria-label="Spending by category">
+          <h3>By category</h3>
+          <hp-donut
+            .categories=${categories.map(([name]) => name)}
+            .values=${categories.map(([, total]) => total)}
+          ></hp-donut>
+          <ul class="legend">
+            ${categories.map(
+              ([name, total]) =>
+                html`<li>
+                  <span class="swatch" style="background:${categoryColor(name)}"></span>
+                  ${name} · ${formatMoney(total)}
+                </li>`,
+            )}
+          </ul>
+        </section>
+        <section aria-label="Share per member">
+          <h3>Share per member</h3>
+          <hp-member-bars .rows=${members}></hp-member-bars>
+        </section>
+      </div>
+      <details class="at-glance-details">
+        <summary>Table view</summary>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Category</th>
+              <th scope="col" class="num">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${categories.map(
+              ([name, total]) =>
+                html`<tr>
+                  <td>${name}</td>
+                  <td class="num">${formatMoney(total)}</td>
+                </tr>`,
+            )}
+          </tbody>
+        </table>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Member</th>
+              <th scope="col" class="num">Share</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${members.map(
+              (row) =>
+                html`<tr>
+                  <td>${row.label}</td>
+                  <td class="num">${formatMoney(row.value)}</td>
+                </tr>`,
+            )}
+          </tbody>
+        </table>
+      </details>
+    `;
+  }
+
   override render(): TemplateResult {
     const ctx = this.ctx;
     if (ctx === null) {
@@ -544,6 +728,7 @@ export class ScreenBills extends LitElement {
                       ${entries.map((entry) => this.renderEntry(entry))}
                     </ul>`
               }
+              ${this.atGlance(year, month)}
 
               <h2>Bills</h2>
               ${

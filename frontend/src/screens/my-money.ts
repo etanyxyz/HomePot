@@ -4,20 +4,28 @@
  * Income is private (plan §1 rule 1): the API only ever returns the
  * caller's own records. A figure change is sent as an update — the
  * server ends the old record and starts a new one, so history stays
- * (plan §3). The Sankey chart arrives with the visuals phase; until
- * then the shares summary is a plain table (plan §5: every chart has
- * a text alternative — this *is* the alternative).
+ * (plan §3).
+ *
+ * The left-over figures come from ``summary/me`` (plan §4) in two
+ * clearly labelled views — Budget (averaged, with a Monthly/Yearly
+ * switch) and This month (what actually falls due, one-offs included)
+ * — and the Sankey shows where the monthly income goes. The tables
+ * are the Sankey's text alternative (plan §5).
  */
 
 import { LitElement, css, html, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 
 import { HomePotApiError } from "../api";
+import { FILLS } from "../charts/palette";
+import type { SankeyFlow } from "../charts/charts";
+// Side-effect import registers the chart elements.
+import "../charts/charts";
 import type { ScreenContext } from "../context";
 import "../components/dialog";
 import "../components/money-input";
 import { todayIso } from "../dates";
-import { formatMoney, monthlyAveragePence } from "../money";
+import { formatMoney } from "../money";
 import { FREQUENCIES, type FrequencyName, type Income } from "../types";
 
 interface IncomeForm {
@@ -195,6 +203,47 @@ export class ScreenMyMoney extends LitElement {
       font-weight: 600;
       font-variant-numeric: tabular-nums;
     }
+    .views {
+      display: grid;
+      gap: 16px;
+    }
+    @media (min-width: 720px) {
+      .views {
+        grid-template-columns: 1fr 1fr;
+        align-items: start;
+      }
+    }
+    .views h3 {
+      font-size: 0.9375rem;
+      font-weight: 600;
+      margin: 12px 0 4px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .toggle-group {
+      display: inline-flex;
+      border: 1px solid var(--divider-color);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .toggle-group button {
+      min-height: 44px;
+      padding: 0 12px;
+      font-size: 0.8125rem;
+      border: none;
+      border-radius: 0;
+    }
+    .toggle-group button[aria-pressed="true"] {
+      background: color-mix(in srgb, var(--primary-color, #1f6f8b) 14%, transparent);
+      color: var(--primary-color, #1f6f8b);
+    }
+    .meta {
+      font-size: 0.8125rem;
+      opacity: 0.75;
+      margin: 4px 0;
+    }
   `;
 
   @property({ attribute: false })
@@ -220,6 +269,10 @@ export class ScreenMyMoney extends LitElement {
 
   @state()
   private saving = false;
+
+  /** Budget view basis: yearly multiplies the monthly figures by 12. */
+  @state()
+  private budgetYearly = false;
 
   private unsubscribe: (() => void) | null = null;
 
@@ -343,7 +396,7 @@ export class ScreenMyMoney extends LitElement {
     }
   }
 
-  /** Your shares of this month's entries, and what is left over. */
+  /** Actual figures for the viewed month, from the entries. */
   private summary(): TemplateResult {
     const ctx = this.ctx;
     if (ctx === null) {
@@ -360,15 +413,6 @@ export class ScreenMyMoney extends LitElement {
       (sum, entry) => sum + (entry.paid[own.id] !== undefined ? (entry.shares[own.id] ?? 0) : 0),
       0,
     );
-    const monthlyIncome = store.state.incomes
-      .filter(
-        (income) => income.member_id === own.id && !income.one_off && income.end_date === null,
-      )
-      .reduce(
-        (sum, income) => sum + (monthlyAveragePence(income.amount, income.frequency) ?? 0),
-        0,
-      );
-    const leftover = monthlyIncome - owed;
     return html`
       <h2>This month</h2>
       <table>
@@ -385,16 +429,117 @@ export class ScreenMyMoney extends LitElement {
             <th scope="row">Still to pay</th>
             <td class="num">${formatMoney(owed - paid)}</td>
           </tr>
-          <tr>
-            <th scope="row">Monthly income (recurring)</th>
-            <td class="num">${formatMoney(monthlyIncome)}</td>
-          </tr>
-          <tr>
-            <th scope="row">Left over per month</th>
-            <td class="num leftover">${formatMoney(leftover)}</td>
-          </tr>
         </tbody>
       </table>
+    `;
+  }
+
+  /**
+   * The left-over figures from ``summary/me`` (plan §4): the Budget
+   * view (averaged figures, Monthly/Yearly switch) and the This month
+   * view (one-offs included), plus the Sankey of where the monthly
+   * income goes. Own view only.
+   */
+  private leftOver(): TemplateResult {
+    const me = this.ctx?.store.state.me;
+    if (me === undefined || me === null) {
+      return html``;
+    }
+    const factor = this.budgetYearly ? 12 : 1;
+    const scaled = (pence: number): string => formatMoney(pence * factor);
+    // A deduction row shows the minus only when there is something to
+    // deduct — "−£0.00" would just be noise.
+    const deduct = (pence: number): string => (pence === 0 ? formatMoney(0) : `−${scaled(pence)}`);
+    const flows: SankeyFlow[] = [
+      { label: "Recurring bills", value: me.recurring_bill_share, colour: FILLS.honey },
+      { label: "Planned goals", value: me.planned_goals, colour: FILLS.plum },
+      me.leftover_monthly >= 0
+        ? { label: "Left over", value: me.leftover_monthly, colour: FILLS.teal }
+        : { label: "Shortfall", value: -me.leftover_monthly, colour: FILLS.berry },
+    ];
+    return html`
+      <h2>Left over</h2>
+      <p class="meta">Your own figures only — nobody else can see these.</p>
+      <div class="views">
+        <section aria-label="Budget view">
+          <h3>
+            Budget
+            <span class="toggle-group" role="group" aria-label="Budget basis">
+              <button
+                aria-pressed=${this.budgetYearly ? "false" : "true"}
+                @click=${() => {
+                  this.budgetYearly = false;
+                }}
+              >
+                Monthly
+              </button>
+              <button
+                aria-pressed=${this.budgetYearly ? "true" : "false"}
+                @click=${() => {
+                  this.budgetYearly = true;
+                }}
+              >
+                Yearly
+              </button>
+            </span>
+          </h3>
+          <table>
+            <tbody>
+              <tr>
+                <th scope="row">Income (recurring, averaged)</th>
+                <td class="num">${scaled(me.income_monthly)}</td>
+              </tr>
+              <tr>
+                <th scope="row">Recurring bills (your share)</th>
+                <td class="num">${deduct(me.recurring_bill_share)}</td>
+              </tr>
+              <tr>
+                <th scope="row">Planned goal contributions</th>
+                <td class="num">${deduct(me.planned_goals)}</td>
+              </tr>
+              <tr>
+                <th scope="row">Left over per ${this.budgetYearly ? "year" : "month"}</th>
+                <td class="num leftover">${scaled(me.leftover_monthly)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+        <section aria-label="This month view">
+          <h3>This month</h3>
+          <table>
+            <tbody>
+              <tr>
+                <th scope="row">Income (recurring)</th>
+                <td class="num">${formatMoney(me.income_monthly)}</td>
+              </tr>
+              <tr>
+                <th scope="row">One-off income</th>
+                <td class="num">${formatMoney(me.one_off_income)}</td>
+              </tr>
+              <tr>
+                <th scope="row">Recurring bills (your share)</th>
+                <td class="num">${deduct(me.recurring_bill_share)}</td>
+              </tr>
+              <tr>
+                <th scope="row">One-off bills (your share)</th>
+                <td class="num">${deduct(me.one_off_bill_share)}</td>
+              </tr>
+              <tr>
+                <th scope="row">Planned goal contributions</th>
+                <td class="num">${deduct(me.planned_goals)}</td>
+              </tr>
+              <tr>
+                <th scope="row">Left over this month</th>
+                <td class="num leftover">${formatMoney(me.leftover_this_month)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+      </div>
+      <hp-sankey .income=${me.income_monthly} .outflows=${flows}></hp-sankey>
+      <p class="meta">
+        Where the monthly income goes. The two tables above are this chart's text alternative.
+      </p>
     `;
   }
 
@@ -427,7 +572,7 @@ export class ScreenMyMoney extends LitElement {
             </p>`
           : ""
       }
-      ${this.summary()}
+      ${this.summary()} ${this.leftOver()}
 
       <h2>Your income</h2>
       ${
