@@ -744,11 +744,89 @@ The owner chose "run ha-mcp on the sandbox"; everything below follows from that 
   connection), and set their own reminder target in Settings → Your
   profile — profile updates are caller-only by design.
 
-## Next: phase 9 — Hardening and release (plan §8)
+## Phase 9 — Hardening and release (done 2026-12-28)
 
-The feature set is complete. Phase 9 adds the "erase all data" admin
-command with typed confirmation (plan §7), rewrites the README, does
-the accessibility and performance pass, verifies a Marketplace upgrade
-("Install another version"), bumps to `v1.0.0` with a CHANGELOG and
-tag, and runs the definition of done. `/tmp/opencode/
-hp_phase8_journey.py` is the harness to extend for the upgrade test.
+### What was built
+
+- **Erase all data** (`api/settings.py`, `screens/settings.ts`):
+  `homepot/settings/erase_all` (admin only) returns the store to its
+  fresh-install state — the only delete path, because removing the
+  integration keeps the data (plan §7). It fires the `all` area change
+  event so every client refetches and the sensor manager tears its
+  entities down. The UI gates it behind a typed `ERASE` confirmation
+  (the confirm button stays disabled until the phrase matches) and
+  shows a success banner afterwards.
+- **The panel now loads for admins who are not members** (`store.ts`):
+  `refresh` degrades membership errors (`not_member` / `forbidden`) to
+  the empty view instead of failing the whole load. Found by the
+  README screenshot journey: an HA admin who is not a HomePot member
+  saw a panel whose session never resolved — the member management an
+  admin needs was unreachable. Turned-off members get the same
+  treatment (their session, and its turned-off flag, survives).
+- **README rewritten** (plan §7): what it does, eight reviewed
+  screenshots with made-up data (`docs/images/`), Marketplace install
+  steps, first steps, the privacy line, backup/removal/erase, license.
+- **Accessibility pass**: every input, select and checkbox carries a
+  `label for` (audited mechanically); interactive elements are native
+  with `:focus-visible` outlines and 44px targets; dialogs trap focus
+  and close on Escape; badges never signal by colour alone; every
+  chart ships a table alternative; contrast verified in both themes
+  (unit-tested since phase 7).
+- **Performance pass**: no polling anywhere — the reminder sweep is a
+  five-minute idempotent timer and the entry sync is midnight-plus-on-
+  change; sensor entities refresh on store events, not timers; the
+  panel refetches on subscription events and navigation but never on
+  `hass` reassignment; the bundle is one ES module, 184,390 B
+  (39,900 gzipped), no CDN, works offline.
+- **Version 1.0.0**: manifest, `frontend/package.json` (+ lockfile)
+  and `pyproject.toml` bumped together (the consistency test pins
+  manifest == package.json); CHANGELOG `[1.0.0]`; tag `v1.0.0` triggers
+  the full-release workflow.
+
+### Decisions and deviations recorded this session
+
+- **Membership errors degrade, genuine errors surface**: `degraded()`
+  in the store catches only `not_member` / `forbidden` and substitutes
+  the empty view; anything else still reaches the error banner. A
+  regression test covers all three shapes.
+- **The erase event uses the `all` area**: the sensor manager listens
+  to any change event, and clients refetch everything — the cheapest
+  way to make "gone" visible everywhere at once (unit-tested: the
+  entities and their states are removed).
+- **Typed confirmation phrase is `ERASE`**, case-sensitive, checked in
+  the UI before the command is sent; the command itself stays admin-
+  gated server-side (the UI gate is UX, not security).
+- **Screenshots re-captured with the final build** rather than reusing
+  the phase 7 set: the Settings screen gained the reminder picker, the
+  sensors section and the danger zone, and one admin shot documents
+  them. The phase 7 shots stay in `docs/TESTING.md` history.
+
+### Test results (this session)
+
+- Pytest: **223 passed** (219 from phase 8 + 4 erase tests: reset to
+  fresh install, admin-only, `all`-area event, sensor teardown),
+  domain branch coverage still **100%**. ruff + mypy strict clean.
+- Vitest: **135 passed** across 14 files (132 + 3 store-refresh tests:
+  non-member admin, turned-off member, genuine failure). ESLint,
+  Prettier, tsc strict: clean. The committed bundle matches a fresh
+  build byte for byte (the CI check).
+- Screenshot journey (real Chromium against the sandbox): 41 shots at
+  the plan's sizes in both themes plus one admin pass; the admin shot
+  is what caught the non-member-admin load failure above. Detail in
+  `docs/TESTING.md`.
+
+### Sandbox state after this session
+
+- Phase 9 build deployed to `/srv/ha-test-config/custom_components/
+  homepot`; container restarted; HA logs clean apart from the standing
+  custom-integration warning.
+- Owner (etany) remains an active member; the journey bills stay ended.
+- Marketplace upgrade to `v1.0.0` verified after the tag — recorded in
+  `docs/TESTING.md`.
+
+### Owner action items (non-blocking)
+
+- Check the Samsung phone for the "HomePot — bills due" reminder push
+  (delivery depends on the companion app connection).
+- Set their own reminder target in Settings → Your profile (profile
+  updates are caller-only by design).

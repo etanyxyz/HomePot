@@ -846,9 +846,9 @@ var Ke = class {
 		try {
 			let [n, r, i, a] = await Promise.all([
 				this.api.sessionGet(),
-				this.api.summaryHousehold(),
-				this.api.summaryMe(),
-				this.api.summaryTrends()
+				this.degraded(() => this.api.summaryHousehold(), null),
+				this.degraded(() => this.api.summaryMe(), null),
+				this.degraded(() => this.api.summaryTrends(), { months: [] })
 			]);
 			if (t !== this.loadSeq) return;
 			let o = {
@@ -858,26 +858,33 @@ var Ke = class {
 				trends: a.months
 			}, s = e === "all" || e === "members" || e === "bills" || e === "goals", c = e === "all" || e === "bills", l = e === "all" || e === "bills" || e === "entries" || e === "incomes", u = e === "all" || e === "goals";
 			if (s || c) {
-				let e = await this.api.roster();
+				let e = await this.degraded(() => this.api.roster(), { members: [] });
 				if (t !== this.loadSeq) return;
 				if (o.roster = e.members, c) {
-					let e = await this.api.billsList();
+					let e = await this.degraded(() => this.api.billsList(), { bills: [] });
 					if (t !== this.loadSeq) return;
 					o.bills = e.bills;
 				}
 			}
 			if (e === "all" || e === "incomes") {
-				let e = await this.api.incomesList();
+				let e = await this.degraded(() => this.api.incomesList(), { incomes: [] });
 				if (t !== this.loadSeq) return;
 				o.incomes = e.incomes;
 			}
 			if (l) {
-				let e = await this.api.monthGet(this.state.month.year, this.state.month.month);
+				let e = await this.degraded(() => this.api.monthGet(this.state.month.year, this.state.month.month), {
+					year: this.state.month.year,
+					month: this.state.month.month,
+					entries: []
+				});
 				if (t !== this.loadSeq) return;
 				o.entries = e.entries;
 			}
 			if (u) {
-				let e = await this.api.goalsList();
+				let e = await this.degraded(() => this.api.goalsList(), {
+					goals: [],
+					contributions: []
+				});
 				if (t !== this.loadSeq) return;
 				o.goals = e.goals, o.contributions = e.contributions;
 			}
@@ -891,6 +898,14 @@ var Ke = class {
 				loading: !1,
 				error: e instanceof Error ? e.message : "Something went wrong."
 			});
+		}
+	}
+	async degraded(e, t) {
+		try {
+			return await e();
+		} catch (e) {
+			if (e instanceof N && (e.code === "not_member" || e.code === "forbidden")) return t;
+			throw e;
 		}
 	}
 	async setMonth(e, t) {

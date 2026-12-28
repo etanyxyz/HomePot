@@ -7,7 +7,7 @@
  * reassigned (plan §5: that happens on every state change).
  */
 
-import { HomePotApi, type PanelHass } from "./api";
+import { HomePotApi, HomePotApiError, type PanelHass } from "./api";
 import type {
   Bill,
   Contribution,
@@ -120,12 +120,18 @@ export class HomePotStore {
   /**
    * Refetch after a change event or navigation. ``area`` is the
    * subscription's area name ("members", "bills", "incomes",
-   * "entries", "goals") or "all". Private data only ever arrives from
-   * the caller's own commands, never from these public listings.
+   * "entries", "goals", "settings") or "all". Private data only ever
+   * arrives from the caller's own commands, never from these public
+   * listings.
    *
    * The three dashboard summaries refetch on *every* refresh: the pot
    * must stay current wherever a paid tick lands (plan §9 journey #5),
    * and they are cheap read-only aggregates.
+   *
+   * Membership errors (``not_member`` / ``forbidden``) degrade to the
+   * empty view: a turned-off member — or an admin who is not a member
+   * yet — still gets the shell and, for admins, the member management,
+   * instead of a panel that fails to load (plan §3).
    */
   async refresh(area: string): Promise<void> {
     const seq = ++this.loadSeq;
@@ -133,9 +139,9 @@ export class HomePotStore {
     try {
       const [session, pot, me, trends] = await Promise.all([
         this.api.sessionGet(),
-        this.api.summaryHousehold(),
-        this.api.summaryMe(),
-        this.api.summaryTrends(),
+        this.degraded<HouseholdPot | null>(() => this.api.summaryHousehold(), null),
+        this.degraded<MySummary | null>(() => this.api.summaryMe(), null),
+        this.degraded(() => this.api.summaryTrends(), { months: [] }),
       ]);
       if (seq !== this.loadSeq) {
         return; // a newer refresh superseded this one
@@ -153,13 +159,13 @@ export class HomePotStore {
         area === "all" || area === "bills" || area === "entries" || area === "incomes";
       const wantsGoals = area === "all" || area === "goals";
       if (wantsRoster || wantsBills) {
-        const roster = await this.api.roster();
+        const roster = await this.degraded(() => this.api.roster(), { members: [] });
         if (seq !== this.loadSeq) {
           return;
         }
         changes.roster = roster.members;
         if (wantsBills) {
-          const bills = await this.api.billsList();
+          const bills = await this.degraded(() => this.api.billsList(), { bills: [] });
           if (seq !== this.loadSeq) {
             return;
           }
@@ -167,21 +173,29 @@ export class HomePotStore {
         }
       }
       if (area === "all" || area === "incomes") {
-        const incomes = await this.api.incomesList();
+        const incomes = await this.degraded(() => this.api.incomesList(), {
+          incomes: [],
+        });
         if (seq !== this.loadSeq) {
           return;
         }
         changes.incomes = incomes.incomes;
       }
       if (wantsEntries) {
-        const month = await this.api.monthGet(this.state.month.year, this.state.month.month);
+        const month = await this.degraded(
+          () => this.api.monthGet(this.state.month.year, this.state.month.month),
+          { year: this.state.month.year, month: this.state.month.month, entries: [] },
+        );
         if (seq !== this.loadSeq) {
           return;
         }
         changes.entries = month.entries;
       }
       if (wantsGoals) {
-        const goals = await this.api.goalsList();
+        const goals = await this.degraded(() => this.api.goalsList(), {
+          goals: [],
+          contributions: [],
+        });
         if (seq !== this.loadSeq) {
           return;
         }
@@ -197,6 +211,24 @@ export class HomePotStore {
         loading: false,
         error: err instanceof Error ? err.message : "Something went wrong.",
       });
+    }
+  }
+
+  /**
+   * ``call()`` unless it fails with a membership error, in which case
+   * the empty ``fallback`` stands in; anything else propagates.
+   */
+  private async degraded<T>(call: () => Promise<T>, fallback: T): Promise<T> {
+    try {
+      return await call();
+    } catch (err) {
+      if (
+        err instanceof HomePotApiError &&
+        (err.code === "not_member" || err.code === "forbidden")
+      ) {
+        return fallback;
+      }
+      throw err;
     }
   }
 

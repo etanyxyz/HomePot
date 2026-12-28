@@ -565,3 +565,68 @@ logs."* — **22/22 checks, JOURNEY PASSED**
    data-independent invariants (only the member's shares claimed, one
    sweep stamp, store unchanged next sweep) instead of an absolute
    count. Re-run: 22/22.
+
+---
+
+## Phase 9 — Hardening and release (2026-12-28)
+
+### Automated (sandbox venv, HA 2026.12.2 test harness)
+
+- `pytest tests/unit tests/integration -q` → **223 passed** (219 from
+  phase 8 + 4): erase resets to a fresh install (members gone, sensor
+  switch back off), erase is admin-only, the change event carries the
+  `all` area, and the erase event tears the sensor entities and their
+  states down.
+- `tests/unit/test_manifest.py` → the version consistency test passes
+  at `1.0.0` (manifest == `frontend/package.json`).
+- Domain branch coverage **100%**; ruff check + format and mypy
+  strict: clean.
+
+### Frontend (VM node:26-alpine container)
+
+- Vitest: **135 passed** across 14 files — 3 new store-refresh tests
+  (a non-member admin and a turned-off member both get the empty view
+  with no error banner; a genuine failure still surfaces) and the 2
+  erase-UI tests (typed gate, hidden from non-admins).
+- tsc --noEmit, ESLint, Prettier: clean. Build: **184,390 B**
+  (39,900 gzipped); the committed bundle matches a fresh build byte
+  for byte (`cmp`), which is what CI's www check asserts.
+
+### Accessibility audit
+
+- Every `input`, `select` and `checkbox` in the five screens carries a
+  `label for` pointing at its id (audited mechanically: 11 ids, one
+  label each); icon-only buttons carry `aria-label`.
+- Interactive elements are native (`button`, `input`, `select`) with
+  `:focus-visible` outlines and 44px minimum targets; dialogs trap
+  focus, close on Escape and return focus to their opener.
+- Status never travels by colour alone (word badges, `role="img"`
+  aria-labels on rings and charts); every chart ships a table
+  alternative; light and dark contrast verified in unit tests and by
+  eye across the phase 7 review.
+
+### Performance review
+
+- No polling: reminders sweep on a five-minute idempotent timer,
+  entries sync at midnight and on change, sensors refresh on store
+  events; the panel refetches on subscription events and navigation
+  but never on `hass` reassignment (plan §5).
+- The store degrades membership errors per fetch group, so one
+  rejected listing cannot stall the rest of a refresh.
+- Bundle: one ES module, 184,390 B (39,900 gzipped), no CDN, offline
+  capable; charts are inline SVG.
+
+### Screenshot journey (real Chromium, real HA) — README material
+
+- 41 shots of the five screens at the plan's four sizes in both
+  themes, plus one admin pass, captured with the final build
+  (`/tmp/opencode/hp_shot_readme.py`, `arr-playwright:latest`); eight
+  reviewed and committed at `docs/images/` for the README. All data
+  shown is the sandbox's made-up test data.
+- **What the journey caught (fixed before commit)**: the admin
+  settings shot rendered only the "You" card — the store's `refresh`
+  died on the first member-gated call (`summary/me` and friends are
+  `not_member` for an admin who is not a member), so the session
+  never resolved and the member management was unreachable. Fixed by
+  degrading membership errors to the empty view in `store.ts`, with
+  three regression tests; re-shot and reviewed.
