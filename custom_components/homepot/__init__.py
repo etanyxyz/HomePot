@@ -12,6 +12,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 
+from . import api, store
 from .const import (
     DOMAIN,
     PANEL_ICON,
@@ -35,7 +36,7 @@ PLATFORMS: list[str] = []
 
 
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
-    """Set up HomePot: serve the built panel from ``www/`` (plan §3)."""
+    """Set up HomePot: serve the built panel and the WebSocket API."""
     await hass.http.async_register_static_paths(
         [
             StaticPathConfig(
@@ -45,11 +46,14 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
             )
         ]
     )
+    api.register_api(hass)
     return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Set up a HomePot entry: register the sidebar panel."""
+    """Set up a HomePot entry: load the store, register the panel."""
+    runtime = await store.async_setup_data(hass)
+    hass.data[DOMAIN] = runtime
     await panel_custom.async_register_panel(
         hass,
         frontend_url_path=PANEL_URL_PATH,
@@ -64,6 +68,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Unload a HomePot entry: remove the sidebar panel."""
+    """Unload a HomePot entry: remove the panel and the live runtime."""
     frontend.async_remove_panel(hass, PANEL_URL_PATH)
+    hass.data.pop(DOMAIN, None)
     return True

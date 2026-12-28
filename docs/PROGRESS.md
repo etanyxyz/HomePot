@@ -169,6 +169,58 @@ The owner chose "run ha-mcp on the sandbox"; everything below follows from that 
     branch commit hash; installing a pre-release requires passing `version`
     explicitly (the UI equivalent is the version picker / "Include pre-releases").
 
+## Phase 3 — Storage, members, API security (done 2026-12-28)
+
+- **`store.py`**: one private `Store` file (`.storage/homepot`, mode 600 verified
+  on the sandbox), schema version 1 / minor 1, `TypedDict` records
+  (`MemberRecord`, `SettingsRecord`, `StoreData`), colour palette, and a
+  migration function that raises `NotImplementedError` for unknown versions.
+  Load or migration failure **raises and files a repair issue**
+  (`homepot.storage_load_failed`, critical, not fixable) — never a silent reset
+  (plan §3). Corrupt files are handled by HA core's `Store` itself: it moves the
+  file aside as `.corrupt.*`, files its own repair issue and returns `None`; the
+  wrapper then starts fresh, so no data is ever silently lost.
+- **`services/members.py`**: member rules — candidates (active, non-system,
+  non-members), create/enable (`set_active` creates on first activation — the
+  plan's "admin enables members" flow), turn off (keeps all data), erase,
+  profile update; all pure logic over the store document.
+- **`api/`**: `auth.py` (the plan's six error codes, `ApiError`,
+  `require_runtime`, the allow-list `member_view`, and the `api_command`
+  decorator mapping `ApiError` → `send_error`); `session.py` (`session/get`,
+  `subscribe` sending only `{"changed": "<area>"}`); `members.py` (four admin
+  commands behind `require_admin`); `profile.py` (`profile/update` — identity
+  from the connection only, validated palette/reminder fields). Commands are
+  registered at domain setup and answer `not_loaded` when the entry is
+  unloaded. All writes serialise behind the runtime `asyncio.Lock`.
+- **Exit test met — permission matrix** (12 integration tests + a 17-step
+  sandbox journey over real WebSocket): admin, active member, other member,
+  turned-off member and non-member all behave per plan §3; extra keys in a
+  message are rejected (`invalid_format`), so identity cannot be smuggled in.
+- **Findings recorded for later phases** (all verified against 2026.12.2
+  source, not memory):
+  - The `pytest-homeassistant` `hass` fixture **mocks storage I/O in memory**
+    (`mock_storage`); store tests assert against the `hass_storage` dict, and
+    the corruption test restores the real `_FileStoreIO` captured at collection
+    time. Writes that fail are swallowed by `Store` (logged only).
+  - **Event listeners that are not `@callback` run in an executor thread**
+    (`async_run_hass_job`), so a listener touching the websocket loop must be
+    decorated `@callback` — this hung a subscribe listener mid-phase until found.
+  - `hass.bus.async_fire_internal` is documented core-only; integrations use
+    `hass.bus.async_fire`.
+  - `require_admin` raises `Unauthorized` → error code `unauthorized`; probatio
+    rejects extra message keys with `invalid_format`.
+  - The test venv has no `hass_frontend`; an autouse stub (`where() → tmp`)
+    lets the `frontend` dependency set up without the bundle.
+  - Script logins on the sandbox use the supported flow:
+    `POST /auth/login_flow` (client_id = request origin) →
+    `POST /auth/login_flow/<id>` (client_id + username + password) →
+    `POST /auth/token` (`grant_type=authorization_code`).
+  - The Marketplace-installed folder is root-owned; dev-loop copies need sudo.
+- **Sandbox**: dev-loop copy deployed, entry `loaded` after restart,
+  `.storage/homepot` written (version 1, two members), panel still serves 200,
+  logs clean (the two ERROR lines are the journey's own rejected-login and
+  expected-unauthorized checks). Journey result in `docs/TESTING.md`.
+
 ### Pins and deviations recorded this session
 
 | Thing | Pinned | Why |

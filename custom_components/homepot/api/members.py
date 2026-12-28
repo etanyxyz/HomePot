@@ -1,0 +1,98 @@
+"""Member management commands; Home Assistant admins only (plan §3)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from homeassistant.components import websocket_api
+from homeassistant.components.websocket_api.connection import ActiveConnection
+from homeassistant.core import HomeAssistant
+
+from .. import store
+from ..services import members as member_service
+from .auth import (
+    NOT_FOUND,
+    ApiError,
+    api_command,
+    member_view,
+    require_runtime,
+)
+from .session import EVENT_CHANGED
+
+
+def fire_changed(hass: HomeAssistant) -> None:
+    """Tell subscribers that member data changed (plan §3)."""
+    hass.bus.async_fire(EVENT_CHANGED, {"area": "members"})
+
+
+@websocket_api.require_admin
+@api_command({"type": "homepot/members/candidates"})
+async def members_candidates(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """HA users who could join (plan §4: active, not system-generated)."""
+    runtime = require_runtime(hass)
+    users = await hass.auth.async_get_users()
+    return {"candidates": member_service.candidate_views(runtime.data, users)}
+
+
+@websocket_api.require_admin
+@api_command({"type": "homepot/members/list"})
+async def members_list(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """Every member record, allow-listed."""
+    runtime = require_runtime(hass)
+    return {
+        "members": [
+            member_view(member) for member in runtime.data["members"].values()
+        ]
+    }
+
+
+@websocket_api.require_admin
+@api_command(
+    {
+        "type": "homepot/members/set_active",
+        "ha_user_id": str,
+        "active": bool,
+    }
+)
+async def members_set_active(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """Turn a member on or off; the first activation creates the member."""
+    runtime = require_runtime(hass)
+    user = await hass.auth.async_get_user(msg["ha_user_id"])
+    if user is None:
+        raise ApiError(NOT_FOUND, "No such Home Assistant user")
+    try:
+        member = member_service.set_active(runtime.data, user, msg["active"])
+    except KeyError:
+        raise ApiError(NOT_FOUND, "No such member") from None
+    await store.async_save_data(runtime)
+    fire_changed(hass)
+    return {"member": member_view(member)}
+
+
+@websocket_api.require_admin
+@api_command({"type": "homepot/members/erase", "member_id": str})
+async def members_erase(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """Erase a member's profile and private data (plan §4)."""
+    runtime = require_runtime(hass)
+    if msg["member_id"] not in runtime.data["members"]:
+        raise ApiError(NOT_FOUND, "No such member")
+    member_service.erase_member(runtime.data, msg["member_id"])
+    await store.async_save_data(runtime)
+    fire_changed(hass)
+    return {"erased": True}
+
+
+def register(hass: HomeAssistant) -> None:
+    """Register the member management commands."""
+    websocket_api.async_register_command(hass, members_candidates)
+    websocket_api.async_register_command(hass, members_list)
+    websocket_api.async_register_command(hass, members_set_active)
+    websocket_api.async_register_command(hass, members_erase)

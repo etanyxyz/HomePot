@@ -15,5 +15,11 @@
     "no_such_method": {
       "message": "HomePot could not complete the request."
     }
+  },
+  "issues": {
+    "storage_load_failed": {
+      "title": "HomePot data could not be loaded",
+      "description": "HomePot could not read or migrate its saved data ({error}). The data file has been left untouched. Restore HomePot from a backup you trust, or contact the developer."
+    }
   }
 }

@@ -101,3 +101,64 @@ Passwords live only in `/home/etany/.homepot-test-users.json` on the VM
   0 missing); `fail_under = 100` passes, so CI enforces it.
 - `mypy` strict → no issues in 16 source files; `ruff check` / `ruff format
   --check` → clean.
+## Phase 3 — Storage, members, API security (2026-12-28)
+
+### Unit + integration (VM, pinned toolchain)
+
+- `pytest tests/unit tests/integration -q` → **64 passed** (45 domain/skeleton +
+  7 store + 12 WebSocket permission-matrix tests), ~3 s.
+- `coverage report` → domain/ still **100% branch coverage** (145 statements,
+  38 branches).
+- `ruff check` / `ruff format --check` clean; `mypy` strict clean (29 files).
+- Permission matrix (all over real WebSocket dispatch, `hass_ws_client`):
+  - **admin**: candidates, list, set_active (create/enable/disable), erase —
+    all succeed; members/list is allow-listed.
+  - **member**: session/get shows own record; profile/update changes only own
+    record; member commands → `unauthorized`.
+  - **other member**: edits land on their own record only (no member id exists
+    in any message).
+  - **turned-off member**: session/get reports `active: false`; profile/update
+    → `forbidden`; re-enabling keeps the data.
+  - **non-member**: session/get → `member: null`; profile/update →
+    `not_member`; subscribe stays open (area names only).
+  - entry unloaded → `not_loaded`; bad types → `invalid_format`; bad values
+    (colour outside palette, `remind_time` "25:00", `remind_days_before` 99,
+    blank display_name) → `invalid`; extra keys (identity smuggling) →
+    `invalid_format`.
+  - `subscribe` receives exactly `{"changed": "members"}` — no data in
+    broadcasts.
+- Storage: fresh install writes the versioned envelope; current-version data
+  loads unchanged; unknown future version raises, files
+  `homepot.storage_load_failed` and leaves the data untouched; a corrupt file
+  is moved aside as `.corrupt.*` with a repair issue (real file I/O, frozen
+  clock) and HomePot starts fresh — never a silent reset.
+
+### Sandbox journey (real HA 2026.12.2, real files, real WebSocket)
+
+Dev-loop copy deployed (sudo — the Marketplace folder is root-owned); entry
+`loaded` after restart; `.storage/homepot` mode 600, version 1, two members
+after the journey; panel bundle 200; logs clean (the two ERROR lines are the
+journey's own rejected first login attempt and the expected-unauthorized
+check). All four test users logged in through the supported login flow
+(`login_flow` → `authorization_code` exchange); **17/17 checks passed**:
+
+1. admin session/get (is_admin, no member yet)
+2. candidates include alex, sam, guest
+3. admin enables alex and sam (palette colour, active)
+4. alex session/get shows own member, not admin
+5. alex renames themselves (profile/update)
+6. sam session/get shows own member
+7. members/list shows both, rename persisted
+8. sam members/list → unauthorized
+9. admin turns sam off
+10. turned-off sam still sees own status via session/get
+11. turned-off sam cannot write (forbidden)
+12. re-enabling keeps sam's data
+13. guest session/get → no member
+14. guest profile/update → not_member
+15. alex subscribes
+16. subscriber receives area-only event on a member change
+17. final state: alex and sam active
+
+Note: this journey mutates sandbox state (alex and sam are now members;
+guest remains a non-member) — the intended steady state for Phase 4.
