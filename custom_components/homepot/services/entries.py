@@ -78,6 +78,12 @@ def compute_entry_shares(
         if method is SplitMethod.INCOME
         else {}
     )
+    if method is SplitMethod.INCOME:
+        # Plan §4: nobody with income → the split falls back to equal
+        # (split_income) and the bill is flagged "Needs review". The
+        # flag is re-evaluated on every recalculation, so it clears
+        # itself once income exists.
+        bill["needs_review"] = sum(incomes.values()) == 0
     return compute_shares(
         method, bill["amount"], split["participants"], split["values"], incomes
     )
