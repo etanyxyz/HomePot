@@ -317,3 +317,92 @@ The owner chose "run ha-mcp on the sandbox"; everything below follows from that 
 - `.storage/homepot` is at minor_version 2: 2 members (alex, sam active),
   incomes/bills/entries from the journey remain (intended demo data).
 - HA logs clean; zero ERROR lines in the 10 minutes after the journey.
+
+## Phase 5 — Core UI (done 2026-12-28)
+
+### What was built
+
+- **Frontend toolchain** (`frontend/`): Vite + Lit 3 + TypeScript strict,
+  built to a single ES-module bundle `www/homepot-panel.js` (115,547 bytes,
+  25,851 bytes gzipped — plan budget 250 KB). Vitest for unit tests, ESLint
+  + Prettier. The toolchain runs only on the sandbox VM (node:26-alpine
+  container); built artefacts are copied back into the repo before commit.
+- **App shell** (`frontend/src/homepot-panel.ts`): registered panel
+  `homepot-panel` with `hass`/`narrow`/`route`/`panel` properties. Header
+  (back button, title, options menu), wide side rail + narrow bottom bar
+  (Overview, Bills, Goals, My money; Settings in the header menu on narrow
+  per plan §5). Routing through the panel `route` property, `pushState`
+  and HA's `location-changed`; deep links land on the right screen.
+- **Dialog/back protocol**: the panel owns a `dialogStack`; `openDialog`
+  pushes a history entry, Back/popstate closes the top dialog first
+  (closer callback clears the screen's own state); with an empty stack,
+  Back navigates. A deep link with no history falls back to the parent
+  screen.
+- **Store** (`frontend/src/store.ts`): one `callWS` snapshot per area
+  (session, roster, bills, entries, incomes), area-based `refresh`,
+  subscription-driven invalidation only — a `hass` reassignment never
+  triggers refetches (refresh on navigation + WS messages only, per plan).
+- **Screens**: Bills (list, entry cards with share chips, pay tick, skip),
+  Bill edit (add/edit, conflict handling, delete/end guards), My money
+  (income CRUD with history wording, shares table + left-over — the text
+  alternative the plan requires until the Sankey phase), Settings
+  (profile, income-sharing consent with the exact plan §1 rule 3 wording,
+  reminder days/time; admin members management + potential members).
+  Overview and Goals
+  render a placeholder ("arrives in phase 7/6") so every route is
+  reachable.
+- **Components**: `hp-money-input` (`inputmode="decimal"`, strict
+  `parseMoney` — strips £$€ and spaces, requires proper thousands
+  grouping, rejects negatives/trailing commas), `hp-split-editor`
+  (equal/percent/amount, live shares, income-weighted preview via an
+  injected `previewIncome` hook → `bills/preview_split`; Save blocked
+  until totals match), `hp-dialog` (hidden unless `[open]`).
+- **Backend**: `members/roster` command (`api/members.py`).
+
+### Decisions and deviations recorded this session
+
+- **`members/roster` added** (plan §3 command table extension):
+  `members/list` is admin-only, but every active member needs the roster
+  for split pickers and share labels. Returns only `{id, display_name,
+  colour, active}` — never `ha_user_id` or personal settings — sorted by
+  display name, turned-off members included flagged `active:false`.
+  Allowed for active members or HA admins; non-members get `not_member`.
+- **Paid ticks are one-way**: the API marks a share paid and never
+  unmarks it; paid chips show the date and are inert (plan §4).
+- **Income-split privacy**: the editor's live preview calls
+  `bills/preview_split` through an injected hook, so other members'
+  incomes never cross the wire to the client.
+- **Settings placement**: bottom bar holds the four plan nav items;
+  Settings lives in the header options menu on narrow layouts (plan
+  §5 lists Settings under the shell menu).
+- **Overview/Goals placeholders** rather than hidden routes: every nav
+  target must be reachable (exit-test requirement), content arrives in
+  phases 7/6.
+
+### Test results (this session)
+
+- Pytest: **127 passed** (126 from Phase 4 + `test_roster_is_public_fields_for_members`),
+  domain branch coverage still 100%. ruff + mypy strict clean.
+- Vitest: **46 passed** across 5 files (money parsing/formatting, split
+  maths mirroring `domain/splits.py`, router path building, split-editor
+  behaviour, panel shell routing/dialog stack) — plan §9 coverage.
+  ESLint, Prettier, tsc strict: clean.
+- Sandbox browser journey (real Chromium, real HA, real WebSocket):
+  **38/38 checks** — phone journey (add bill with equal split, live
+  shares £600/£600, pay tick, edit-after-payment keeps the paid entry at
+  £1,200.00 and the tick), desktop journey (income add, percent split
+  50/50, unpaid edit recalculates £100→£120, pay, settings), 4-size
+  sweep (360×740, 390×844, 768×1024, 1440×900 × 5 screens: no sideways
+  scroll), zero console/page errors. Detail in `docs/TESTING.md`.
+  Journey script: `/tmp/opencode/hp_phase5_journey.py` (never committed).
+- Exit test (plan phase 5): add, edit, split and pay work on phone and
+  desktop sizes — **passed**.
+
+### Sandbox state after this session
+
+- Phase 5 build deployed to `/srv/ha-test-config/custom_components/homepot`
+  (sudo tar, chown 1000:1000), container restarted; bundle served at
+  `/homepot_static/homepot-panel.js`.
+- Journey data accumulated in the store under run-tagged "Playwright …"
+  names (paid bills cannot be deleted by design); intended demo data.
+- HA logs clean.

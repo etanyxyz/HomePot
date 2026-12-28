@@ -307,6 +307,63 @@ async def test_member_cannot_use_admin_commands(
         assert resp["error"]["code"] == "unauthorized"
 
 
+async def test_roster_is_public_fields_for_members(
+    hass: HomeAssistant,
+    loaded_entry: MockConfigEntry,
+    users: dict[str, auth_models.User],
+    tokens: dict[str, str],
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """Every active member sees the roster; an admin who is not a
+    member sees it too; a non-member does not. The roster carries only
+    the public fields — never ha_user_id or personal settings."""
+    ws_admin = await hass_ws_client(access_token=tokens["admin"])
+    for name in ("alex", "sam"):
+        resp = await ws_call(
+            ws_admin,
+            {
+                "type": "homepot/members/set_active",
+                "ha_user_id": users[name].id,
+                "active": True,
+            },
+        )
+        assert resp["success"] is True
+
+    # An active member can read the roster.
+    ws_alex = await hass_ws_client(access_token=tokens["alex"])
+    resp = await ws_call(ws_alex, {"type": "homepot/members/roster"})
+    assert resp["success"] is True
+    members = resp["result"]["members"]
+    assert {m["display_name"] for m in members} == {"Alex", "Sam"}
+    for member in members:
+        assert set(member) == {"id", "display_name", "colour", "active"}
+
+    # The admin is not a member here, yet may still read the roster.
+    resp = await ws_call(ws_admin, {"type": "homepot/members/roster"})
+    assert resp["success"] is True
+
+    # A turned-off member is no longer entitled to it.
+    resp = await ws_call(
+        ws_admin,
+        {
+            "type": "homepot/members/set_active",
+            "ha_user_id": users["sam"].id,
+            "active": False,
+        },
+    )
+    assert resp["success"] is True
+    resp = await ws_call(ws_alex, {"type": "homepot/members/roster"})
+    assert resp["success"] is True
+    by_name = {m["display_name"]: m for m in resp["result"]["members"]}
+    assert by_name["Sam"]["active"] is False  # still listed, flagged off
+
+    # A non-member cannot.
+    ws_guest = await hass_ws_client(access_token=tokens["guest"])
+    resp = await ws_call(ws_guest, {"type": "homepot/members/roster"})
+    assert resp["success"] is False
+    assert resp["error"]["code"] == "not_member"
+
+
 async def test_turned_off_member(
     hass: HomeAssistant,
     loaded_entry: MockConfigEntry,

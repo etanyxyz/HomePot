@@ -232,3 +232,67 @@ access tokens).
 6. paid state persisted (amount 1000.00, alex's payment date intact)
 
 HA logs: zero ERROR lines after both passes.
+
+## Phase 5 — Core UI (2026-12-28)
+
+### Automated
+
+- Pytest (sandbox venv, HA 2026.12.2 test harness): **127 passed** —
+  Phase 4's 126 plus `test_roster_is_public_fields_for_members`
+  (roster returns only `id/display_name/colour/active`, works for active
+  members and admins, `not_member` for non-members). Domain branch
+  coverage still 100%. ruff check + format clean; mypy strict clean.
+- Vitest (node:26-alpine container on the sandbox VM): **46 passed**,
+  5 files — `money.test.ts` (strict `parseMoney`, `formatMoney`,
+  `monthlyAveragePence`), `splits.test.ts` (equal/percent/amount
+  mirroring `domain/splits.py` largest-remainder), `router.test.ts`
+  (path building/parsing), `split-editor.test.ts` (validation, live
+  shares, preview hook), `homepot-panel.test.ts` (routing, dialog
+  stack/back protocol). ESLint, Prettier, tsc --strict: clean.
+- Bundle: `www/homepot-panel.js` 115,547 bytes (25,851 gzipped, budget
+  250 KB); served HTTP 200 at `/homepot_static/homepot-panel.js` from
+  the sandbox.
+
+### Sandbox browser journey (real Chromium, real HA, real WebSocket)
+
+Script `/tmp/opencode/hp_phase5_journey.py`, run in the
+`arr-playwright:latest` container (Python Playwright + Chromium) against
+`http://127.0.0.1:8123` as `hp_alex` (login through the real
+`/auth/authorize` form). All data made-up and run-tagged
+("Playwright … <timestamp>") so re-runs never assert against stale
+records — paid bills cannot be deleted by design, so the store
+accumulates journey data. **38/38 PASS:**
+
+- Phone journey, 390×844 (9): panel header renders; Bills screen; add
+  bill "Playwright Rent" £1,200 equal split over both members with live
+  shares £600.00/£600.00 before saving; save routes to `/homepot/bills/<id>`;
+  bill listed with share chips; pay tick marks a share paid; edit to
+  £1,500 leaves the paid entry untouched at £1,200.00 and the paid tick
+  survives.
+- Desktop journey, 1440×900 (8): side rail visible; My money screen;
+  income "Playwright Salary" £3,000.00 added and listed; bill "Playwright
+  Internet" £100 percent split defaults to 50/50 (£50.00 each); entry
+  created at £100.00; unpaid edit recalculates to £120.00; share paid;
+  Settings screen renders.
+- Responsive sweep (20): all five screens at 360×740, 390×844, 768×1024
+  and 1440×900 — no sideways page scrolling anywhere.
+- Zero console/page errors across the whole run.
+
+Exit test (plan phase 5): add, edit, split and pay work on phone and
+desktop sizes — **passed**.
+
+### What the journey caught (fixed before commit)
+
+1. `hp-dialog` host was `position:fixed` full-screen even when closed,
+   swallowing every click on the page behind it → `:host(:not([open]))
+   { display: none }`.
+2. The bill editor did not adopt the split editor's `split-change`
+   payload, so a parent re-render reset the participant list mid-edit
+   (checkbox appeared not to stick) → `onSplitChange` merges the newest
+   split into the form.
+3. The split editor only emitted validity after the first user
+   interaction, leaving Save disabled when opening an existing bill →
+   `firstUpdated` emits the initial validity.
+4. Journey-script bug (not app): Chromium `innerText` does not cross
+   shadow boundaries — screen-level text assertions had to move to
+   shadow-piercing locators.

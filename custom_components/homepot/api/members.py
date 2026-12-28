@@ -10,8 +10,10 @@ from homeassistant.core import HomeAssistant
 
 from .. import store
 from ..services import members as member_service
+from ..services.members import member_by_ha_user
 from .auth import (
     NOT_FOUND,
+    NOT_MEMBER,
     ApiError,
     api_command,
     member_view,
@@ -73,6 +75,38 @@ async def members_set_active(
     return {"member": member_view(member)}
 
 
+@api_command({"type": "homepot/members/roster"})
+async def members_roster(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """The household roster: who is in, with the public fields only.
+
+    Every active member needs this to render splits, share labels and
+    member pickers (plan §5); an HA admin who is not a member needs it
+    for the members screen. Non-members are rejected like everywhere
+    else. Only ``id``, ``display_name``, ``colour`` and ``active`` are
+    returned — never ``ha_user_id`` or personal settings.
+    """
+    runtime = require_runtime(hass)
+    member = member_by_ha_user(runtime.data, connection.user.id)
+    if (member is None or not member["active"]) and not connection.user.is_admin:
+        raise ApiError(NOT_MEMBER, "You are not a HomePot member")
+    roster = sorted(
+        runtime.data["members"].values(), key=lambda m: m["display_name"].lower()
+    )
+    return {
+        "members": [
+            {
+                "id": m["id"],
+                "display_name": m["display_name"],
+                "colour": m["colour"],
+                "active": m["active"],
+            }
+            for m in roster
+        ]
+    }
+
+
 @websocket_api.require_admin
 @api_command({"type": "homepot/members/erase", "member_id": str})
 async def members_erase(
@@ -92,5 +126,6 @@ def register(hass: HomeAssistant) -> None:
     """Register the member management commands."""
     websocket_api.async_register_command(hass, members_candidates)
     websocket_api.async_register_command(hass, members_list)
+    websocket_api.async_register_command(hass, members_roster)
     websocket_api.async_register_command(hass, members_set_active)
     websocket_api.async_register_command(hass, members_erase)
