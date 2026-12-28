@@ -1,15 +1,15 @@
 {
   "domain": "homepot",
   "name": "HomePot",
-  "version": "0.1.0",
+  "categories": ["finance"],
   "codeowners": ["@etanyxyz"],
   "config_flow": true,
-  "single_config_entry": true,
+  "dependencies": ["http", "frontend", "panel_custom"],
   "documentation": "https://github.com/etanyxyz/HomePot",
+  "integration_type": "service",
   "issue_tracker": "https://github.com/etanyxyz/HomePot/issues",
   "iot_class": "calculated",
-  "integration_type": "service",
-  "dependencies": ["http", "frontend", "panel_custom"],
   "requirements": [],
-  "categories": ["finance"]
+  "single_config_entry": true,
+  "version": "0.1.0"
 }

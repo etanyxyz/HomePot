@@ -10,8 +10,10 @@ from homeassistant.components import frontend, panel_custom
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
 
 from .const import (
+    DOMAIN,
     PANEL_ICON,
     PANEL_TITLE,
     PANEL_URL_PATH,
@@ -23,6 +25,11 @@ _MANIFEST: Final[dict[str, Any]] = json.loads(
     (Path(__file__).parent / "manifest.json").read_text(encoding="utf-8")
 )
 VERSION: Final[str] = _MANIFEST["version"]
+
+# The integration is configured through its config entry only; the schema
+# helper keeps hassfest happy about async_setup (plan §3 registers the panel
+# and static paths at domain level).
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 PLATFORMS: list[str] = []
 
