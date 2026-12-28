@@ -74,6 +74,38 @@ async def test_switch_off_removes_the_entities(
     assert hass.states.get(entity_id) is None
 
 
+async def test_erase_all_tears_down_the_entities(
+    hass: HomeAssistant, household: Household
+) -> None:
+    """The erase event carries the ``all`` area, so sensors go too."""
+    await publish(household, True)
+    goal = await call(
+        household.alex,
+        {
+            "type": "homepot/goals/create",
+            "goal_type": "joint",
+            "name": "Holiday",
+            "target": 100000,
+            "target_date": "2027-12-01",
+            "split": equal_split(
+                [household.member_ids["alex"], household.member_ids["sam"]]
+            ),
+        },
+    )
+    await hass.async_block_till_done()
+    fixed = [find_entity(hass, uid) for uid in ("monthly_bills_total", "next_bill_due")]
+    goal_sensor = find_entity(hass, f"goal_{goal['goal']['id']}")
+    assert all(entity is not None for entity in fixed)
+    assert goal_sensor is not None
+    await call(household.admin, {"type": "homepot/settings/erase_all"})
+    await hass.async_block_till_done()
+    for unique_id in ("monthly_bills_total", "yearly_bills_total", "next_bill_due"):
+        assert find_entity(hass, unique_id) is None, unique_id
+    assert find_entity(hass, f"goal_{goal['goal']['id']}") is None
+    for entity_id in (*fixed, goal_sensor):
+        assert hass.states.get(entity_id or "") is None
+
+
 async def test_monthly_total_reflects_a_bill(
     hass: HomeAssistant, household: Household
 ) -> None:

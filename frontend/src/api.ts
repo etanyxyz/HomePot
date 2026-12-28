@@ -334,4 +334,9 @@ export class HomePotApi {
   notifyTargets(): Promise<{ targets: NotifyTarget[] }> {
     return this.call("homepot/notify/targets");
   }
+
+  /** Erase every HomePot record — the only delete path (admin only, plan §7). */
+  settingsEraseAll(): Promise<{ erased: boolean }> {
+    return this.call("homepot/settings/erase_all");
+  }
 }

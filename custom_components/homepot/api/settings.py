@@ -9,18 +9,26 @@ event). The switch's visibility warning lives in the UI.
 instance offers, so each member can pick their own reminder target
 (plan §6: "discover what the sandbox offers"). Any active member may
 call it; it returns only entity ids and display names.
+
+``settings/erase_all`` is the **only** way HomePot data is deleted
+(plan §7: removing the integration keeps the data). Admin only, and
+the UI gates it behind a typed confirmation.
 """
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from homeassistant.components import websocket_api
 from homeassistant.components.websocket_api.connection import ActiveConnection
 from homeassistant.core import HomeAssistant
 
+from .. import store
 from .auth import api_command, require_active_member, require_runtime
 from .session import EVENT_CHANGED
+
+_LOGGER = logging.getLogger(__name__)
 
 
 @websocket_api.require_admin
@@ -73,8 +81,36 @@ async def notify_targets(
     return {"targets": targets}
 
 
+@websocket_api.require_admin
+@api_command({"type": "homepot/settings/erase_all"})
+async def settings_erase_all(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """Erase every HomePot record — the only delete path (plan §7).
+
+    The store returns to its fresh-install state: no members, incomes,
+    bills, entries, goals, contributions or reminder claims, and the
+    sensor switch back to off. Removing the integration keeps the
+    data; this command (admin only, typed confirmation in the UI) is
+    what actually deletes it. The change event uses the ``all`` area so
+    every client refetches everything and the sensor manager tears its
+    entities down.
+    """
+    runtime = require_runtime(hass)
+    async with runtime.lock:
+        # Replace the document: every reader goes through ``runtime.data``
+        # and re-reads it, so the swap is atomic to them (a TypedDict has
+        # no in-place clear at the type level).
+        runtime.data = store.initial_data()
+        await runtime.store.async_save(runtime.data)
+    _LOGGER.info("HomePot: all household data erased by user %s", connection.user.id)
+    hass.bus.async_fire(EVENT_CHANGED, {"area": "all"})
+    return {"erased": True}
+
+
 def register(hass: HomeAssistant) -> None:
     """Register the settings and reminder-discovery commands."""
     websocket_api.async_register_command(hass, settings_get)
     websocket_api.async_register_command(hass, settings_update)
+    websocket_api.async_register_command(hass, settings_erase_all)
     websocket_api.async_register_command(hass, notify_targets)

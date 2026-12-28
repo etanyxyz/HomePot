@@ -698,10 +698,11 @@ The owner chose "run ha-mcp on the sandbox"; everything below follows from that 
   so an admin cannot set another member's target).
 - **Sweep cadence**: a five-minute idempotent sweep on the local wall
   clock beats per-member timers — cheap, DST-safe, and restart-proof.
-- **`except (ValueError, AttributeError)` spelled out** in
-  `find_due_reminders`: Python 3.14 (PEP 758) parses the paren-less
-  form as the same tuple, but the explicit form is unambiguous and
-  portable.
+- **`except ValueError, AttributeError` in `find_due_reminders`**: the
+  paren-less tuple is PEP 758 syntax — valid on the project's pinned
+  Python 3.14 toolchain, and ruff's py314 formatter normalises it that
+  way (it strips the parentheses); the AST is the same two-exception
+  tuple either way.
 
 ### Test results (this session)
 

@@ -76,7 +76,7 @@ def find_due_reminders(
             continue
         try:
             remind_at = _parse_time(member["remind_time"])
-        except (ValueError, AttributeError):
+        except ValueError, AttributeError:
             continue  # validated at profile update; never guess here
         if now_time < remind_at:
             continue

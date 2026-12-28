@@ -13,7 +13,7 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 
-from .conftest import Household, ws_call
+from .conftest import Household, equal_split, ws_call
 
 
 async def call(client: Any, message: dict[str, Any]) -> dict[str, Any]:
@@ -96,3 +96,52 @@ async def test_notify_targets_requires_active_member(household: Household) -> No
     resp = await ws_call(household.guest, {"type": "homepot/notify/targets"})
     assert not resp["success"]
     assert resp["error"]["code"] == "not_member"
+
+
+async def test_settings_erase_all_resets_to_fresh_install(household: Household) -> None:
+    """Erase is the only delete path (plan §7): everything goes back."""
+    await call(
+        household.alex,
+        {
+            "type": "homepot/bills/create",
+            "name": "Rent",
+            "category": "housing",
+            "amount": 10000,
+            "one_off": False,
+            "frequency": "monthly",
+            "anchor_date": "2027-01-01",
+            "split": equal_split([household.member_ids["alex"]]),
+        },
+    )
+    await call(
+        household.admin, {"type": "homepot/settings/update", "publish_sensors": True}
+    )
+    result = await call(household.admin, {"type": "homepot/settings/erase_all"})
+    assert result == {"erased": True}
+    members = await call(household.admin, {"type": "homepot/members/list"})
+    assert members["members"] == []
+    assert await call(household.admin, {"type": "homepot/settings/get"}) == {
+        "publish_sensors": False
+    }
+
+
+async def test_settings_erase_all_requires_admin(household: Household) -> None:
+    resp = await ws_call(household.alex, {"type": "homepot/settings/erase_all"})
+    assert not resp["success"]
+    assert resp["error"]["code"] == "unauthorized"
+
+
+async def test_settings_erase_all_fires_the_all_area_event(
+    household: Household,
+) -> None:
+    # alex subscribes while still a member; the admin then erases, and
+    # every client must refetch everything (members, sensors included).
+    await household.alex.send_json_auto_id({"type": "homepot/subscribe"})
+    sub_resp = await household.alex.receive_json()
+    assert sub_resp["success"] is True
+    resp = await ws_call(household.admin, {"type": "homepot/settings/erase_all"})
+    assert resp["success"], resp
+    event = await household.alex.receive_json()
+    assert event["type"] == "event"
+    assert event["id"] == sub_resp["id"]
+    assert event["event"] == {"changed": "all"}

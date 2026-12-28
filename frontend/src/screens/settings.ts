@@ -32,6 +32,9 @@ const PALETTE = [
   "#00f5d4",
 ];
 
+/** The typed confirmation phrase for erasing all data (plan §7). */
+const ERASE_PHRASE = "ERASE";
+
 /** A member the admin is acting on, with the bills that affect them. */
 interface PendingToggle {
   memberId: string;
@@ -154,6 +157,12 @@ export class ScreenSettings extends LitElement {
       outline: 2px solid var(--primary-color, #1f6f8b);
       outline-offset: 2px;
     }
+    .dialog-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 16px;
+    }
     .banner {
       margin: 0 0 12px;
       padding: 10px 12px;
@@ -267,6 +276,17 @@ export class ScreenSettings extends LitElement {
   @state()
   private confirmingErase: OwnMember | null = null;
 
+  /** The typed-confirmation dialog for erasing everything (plan §7). */
+  @state()
+  private confirmingEraseAll = false;
+
+  @state()
+  private erasePhrase = "";
+
+  /** Shown once the household data has been erased. */
+  @state()
+  private erased = false;
+
   private unsubscribe: (() => void) | null = null;
 
   override disconnectedCallback(): void {
@@ -379,6 +399,34 @@ export class ScreenSettings extends LitElement {
     }
   }
 
+  /** Open the typed-confirmation dialog for the destructive erase (plan §7). */
+  private askEraseAll(): void {
+    this.erasePhrase = "";
+    this.confirmingEraseAll = true;
+    this.ctx?.openDialog("erase-all", () => {
+      this.confirmingEraseAll = false;
+      this.erasePhrase = "";
+    });
+  }
+
+  /** Erase everything; the phrase gate lives in the dialog's disabled button. */
+  private async eraseAll(): Promise<void> {
+    const ctx = this.ctx;
+    if (ctx === null || this.erasePhrase !== ERASE_PHRASE) {
+      return;
+    }
+    this.confirmingEraseAll = false;
+    ctx.dismissDialog("erase-all");
+    try {
+      await ctx.store.api.settingsEraseAll();
+      await ctx.store.refresh("all");
+      this.initialised = false;
+      this.erased = true;
+    } catch (err) {
+      this.error = err instanceof HomePotApiError ? err.message : "Erasing failed.";
+    }
+  }
+
   /** Bills whose split includes this member — shown before turning off (plan §4). */
   private affectedBillNames(memberId: string): string[] {
     const store = this.ctx?.store;
@@ -476,6 +524,11 @@ export class ScreenSettings extends LitElement {
       ${this.error !== null ? html`<p class="banner error" role="alert">${this.error}</p>` : ""}
       ${this.saved ? html`<p class="banner success" role="status">Saved.</p>` : ""}
       ${
+        this.erased
+          ? html`<p class="banner success" role="status">All HomePot data erased.</p>`
+          : ""
+      }
+      ${
         member === null
           ? html`<section>
               <h2>You</h2>
@@ -542,6 +595,52 @@ export class ScreenSettings extends LitElement {
           This removes the member's profile and private data. Their past shares in history stay. To
           keep the data but hide them, turn them off instead.
         </p>
+      </hp-dialog>
+
+      <hp-dialog
+        .open=${this.confirmingEraseAll}
+        title="Erase all data?"
+        @dialog-close=${() => {
+          this.confirmingEraseAll = false;
+          this.erasePhrase = "";
+          ctx.dismissDialog("erase-all");
+        }}
+      >
+        <p>
+          This deletes every HomePot record — members, incomes, bills, entries, goals, contributions
+          and reminder history — and turns the published sensors back off. Removing the integration
+          keeps the data; this is the only way to delete it.
+        </p>
+        <div class="field">
+          <label for="erase-phrase">Type ${ERASE_PHRASE} to confirm</label>
+          <input
+            id="erase-phrase"
+            type="text"
+            autocomplete="off"
+            .value=${this.erasePhrase}
+            @input=${(event: Event) => {
+              this.erasePhrase = (event.target as HTMLInputElement).value;
+            }}
+          />
+        </div>
+        <div class="dialog-actions">
+          <button
+            @click=${() => {
+              this.confirmingEraseAll = false;
+              this.erasePhrase = "";
+              ctx.dismissDialog("erase-all");
+            }}
+          >
+            Cancel
+          </button>
+          <button
+            class="danger"
+            ?disabled=${this.erasePhrase !== ERASE_PHRASE}
+            @click=${() => void this.eraseAll()}
+          >
+            Erase everything
+          </button>
+        </div>
       </hp-dialog>
     `;
   }
@@ -771,6 +870,15 @@ export class ScreenSettings extends LitElement {
             </p>
           </div>
         </div>
+      </section>
+
+      <section>
+        <h2>Danger zone</h2>
+        <p class="warning" style="font-size: 0.875rem; margin: 0 0 12px">
+          Erasing deletes every HomePot record for good. Removing the integration keeps the data;
+          this is the only way to delete it.
+        </p>
+        <button class="danger" @click=${() => this.askEraseAll()}>Erase all data</button>
       </section>
     `;
   }

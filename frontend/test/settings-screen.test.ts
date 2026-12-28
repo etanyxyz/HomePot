@@ -217,4 +217,45 @@ describe("settings screen", () => {
     expect(el.shadowRoot?.querySelector("#set-publish-sensors")).toBeNull();
     expect(calls.some((c) => c.type === "homepot/settings/get")).toBe(false);
   });
+
+  it("hides the danger zone from non-admins", async () => {
+    const { el } = await screen(SESSION);
+    expect(text(el)).not.toContain("Danger zone");
+    const labels = [...el.shadowRoot!.querySelectorAll("button")].map((b) =>
+      (b.textContent ?? "").trim(),
+    );
+    expect(labels).not.toContain("Erase all data");
+  });
+
+  it("gates erasing behind a typed confirmation and erases on confirm", async () => {
+    const { el, calls } = await screen(ADMIN_SESSION);
+    expect(text(el)).toContain("Danger zone");
+    button(el, "Erase all data").click();
+    await settle(el);
+    const dialog = [...el.shadowRoot!.querySelectorAll("hp-dialog")].find((d) =>
+      (d.getAttribute("title") ?? "").includes("Erase all data?"),
+    );
+    expect(dialog).toBeDefined();
+    const phrase = dialog!.querySelector("#erase-phrase") as HTMLInputElement;
+    const confirm = [...dialog!.querySelectorAll("button")].find((b) =>
+      (b.textContent ?? "").includes("Erase everything"),
+    ) as HTMLButtonElement;
+    // Disabled until the exact phrase is typed.
+    expect(confirm.disabled).toBe(true);
+    phrase.value = "erase";
+    phrase.dispatchEvent(new Event("input", { bubbles: true }));
+    await settle(el);
+    expect(confirm.disabled).toBe(true);
+    phrase.value = "ERASE";
+    phrase.dispatchEvent(new Event("input", { bubbles: true }));
+    await settle(el);
+    expect(confirm.disabled).toBe(false);
+    confirm.click();
+    await vi.waitFor(() => {
+      expect(calls.some((c) => c.type === "homepot/settings/erase_all")).toBe(true);
+    });
+    await vi.waitFor(() => {
+      expect(text(el)).toContain("All HomePot data erased.");
+    });
+  });
 });
