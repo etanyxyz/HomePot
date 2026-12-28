@@ -5,11 +5,10 @@ from __future__ import annotations
 import re
 from typing import Any, Final
 
+import probatio
 from homeassistant.components import websocket_api
 from homeassistant.components.websocket_api.connection import ActiveConnection
 from homeassistant.core import HomeAssistant
-
-import probatio
 
 from .. import store
 from ..services import members as member_service
@@ -42,8 +41,10 @@ def _validate(updates: dict[str, Any]) -> None:
         raise ApiError(INVALID, "colour must be one of the palette colours")
     if "remind_days_before" in updates:
         days = updates["remind_days_before"]
-        if isinstance(days, bool) or not isinstance(days, int) or not (
-            0 <= days <= MAX_REMIND_DAYS
+        if (
+            isinstance(days, bool)
+            or not isinstance(days, int)
+            or not (0 <= days <= MAX_REMIND_DAYS)
         ):
             raise ApiError(INVALID, f"remind_days_before must be 0-{MAX_REMIND_DAYS}")
     if "remind_time" in updates and not TIME_RE.match(updates["remind_time"]):
@@ -75,9 +76,7 @@ async def profile_update(
         raise ApiError(NOT_MEMBER, "You are not a HomePot member")
     if not member["active"]:
         raise ApiError(FORBIDDEN, "HomePot is turned off for you")
-    updates = {
-        field: msg[field] for field in PROFILE_FIELDS if field in msg
-    }
+    updates = {field: msg[field] for field in PROFILE_FIELDS if field in msg}
     _validate(updates)
     member_service.update_profile(runtime.data, member["id"], updates)
     await store.async_save_data(runtime)

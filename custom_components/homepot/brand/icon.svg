@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- HomePot brand icon: a glazed ceramic pot with a coin dropping in.
+       Original artwork, phase 0. Palette per plan §5 (glaze blue, honey). -->
+
+  <!-- coin -->
+  <circle cx="256" cy="88" r="48" fill="#E9A23B"/>
+  <circle cx="256" cy="88" r="48" fill="none" stroke="#C9821F" stroke-width="10"/>
+  <circle cx="256" cy="88" r="24" fill="none" stroke="#C9821F" stroke-width="8"/>
+
+  <!-- pot body: glazed jar, slightly tapered with a rounded base -->
+  <path d="M 140 194 h 232 a 16 16 0 0 1 16 17 l -14 214 a 48 48 0 0 1 -48 45 h -140 a 48 48 0 0 1 -48 -45 l -14 -214 a 16 16 0 0 1 16 -17 z" fill="#1F6F8B"/>
+
+  <!-- glaze highlight on the left shoulder -->
+  <path d="M 178 232 q -10 88 4 158" fill="none" stroke="#8FC3D6" stroke-width="20" stroke-linecap="round" opacity="0.65"/>
+
+  <!-- rim -->
+  <rect x="128" y="150" width="256" height="46" rx="23" fill="#175A72"/>
+  <rect x="150" y="160" width="120" height="10" rx="5" fill="#2E7E99" opacity="0.8"/>
+</svg>

@@ -34,9 +34,7 @@ MEMBER_VIEW_FIELDS = {
 }
 
 
-async def ws_call(
-    client: MockHAClientWebSocket, msg: dict[str, Any]
-) -> dict[str, Any]:
+async def ws_call(client: MockHAClientWebSocket, msg: dict[str, Any]) -> dict[str, Any]:
     """Send one command and return the full response message."""
     await client.send_json_auto_id(msg)
     resp: dict[str, Any] = await client.receive_json()
@@ -71,9 +69,7 @@ async def tokens(
     ``local_auth`` registers the homeassistant auth provider, which
     token creation validates against.
     """
-    return {
-        name: await ws_access_token(hass, user) for name, user in users.items()
-    }
+    return {name: await ws_access_token(hass, user) for name, user in users.items()}
 
 
 async def test_session_get_reports_identity(
@@ -171,16 +167,12 @@ async def test_members_list_and_erase(
     for member in members:
         assert set(member) == MEMBER_VIEW_FIELDS
 
-    alex_id = next(
-        m["id"] for m in members if m["ha_user_id"] == users["alex"].id
-    )
+    alex_id = next(m["id"] for m in members if m["ha_user_id"] == users["alex"].id)
     resp = await ws_call(ws, {"type": "homepot/members/erase", "member_id": alex_id})
     assert resp["result"] == {"erased": True}
 
     resp = await ws_call(ws, {"type": "homepot/members/list"})
-    assert [m["ha_user_id"] for m in resp["result"]["members"]] == [
-        users["sam"].id
-    ]
+    assert [m["ha_user_id"] for m in resp["result"]["members"]] == [users["sam"].id]
 
     resp = await ws_call(ws, {"type": "homepot/members/erase", "member_id": "nope"})
     assert resp["success"] is False
@@ -261,9 +253,7 @@ async def test_member_session_and_profile(
     # The change persisted for everyone else to see.
     resp = await ws_call(ws_admin, {"type": "homepot/members/list"})
     stored = next(
-        m
-        for m in resp["result"]["members"]
-        if m["ha_user_id"] == users["alex"].id
+        m for m in resp["result"]["members"] if m["ha_user_id"] == users["alex"].id
     )
     assert stored["display_name"] == "Alexandra"
     assert stored["share_income_for_splits"] is True
@@ -490,8 +480,6 @@ async def test_invalid_payloads_rejected(
         {"remind_days_before": 99},
         {"display_name": "   "},
     ):
-        resp = await ws_call(
-            ws, {"type": "homepot/profile/update", **updates}
-        )
+        resp = await ws_call(ws, {"type": "homepot/profile/update", **updates})
         assert resp["success"] is False, updates
         assert resp["error"]["code"] == "invalid", updates

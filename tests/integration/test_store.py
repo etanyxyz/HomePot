@@ -9,7 +9,7 @@ the repair issue's id is deterministic.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
@@ -35,7 +35,7 @@ from custom_components.homepot.store import (
 #: ``hass`` fixture patches ``_FileStoreIO`` with the in-memory mock.
 _REAL_FILE_STORE_IO = storage_mod._FileStoreIO
 
-FROZEN = datetime(2026, 12, 28, 12, 0, 0, tzinfo=timezone.utc)
+FROZEN = datetime(2026, 12, 28, 12, 0, 0, tzinfo=UTC)
 
 
 def _envelope(

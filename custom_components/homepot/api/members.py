@@ -44,9 +44,7 @@ async def members_list(
     """Every member record, allow-listed."""
     runtime = require_runtime(hass)
     return {
-        "members": [
-            member_view(member) for member in runtime.data["members"].values()
-        ]
+        "members": [member_view(member) for member in runtime.data["members"].values()]
     }
 
 

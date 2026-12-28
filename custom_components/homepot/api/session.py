@@ -47,9 +47,7 @@ async def subscribe(
         # sending on a websocket from there is not thread-safe.
         connection.send_event(msg["id"], {"changed": event.data["area"]})
 
-    connection.subscriptions[msg["id"]] = hass.bus.async_listen(
-        EVENT_CHANGED, forward
-    )
+    connection.subscriptions[msg["id"]] = hass.bus.async_listen(EVENT_CHANGED, forward)
 
 
 def register(hass: HomeAssistant) -> None:

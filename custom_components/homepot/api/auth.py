@@ -30,7 +30,9 @@ CONFLICT: Final = "conflict"
 type AsyncCommandHandler = Callable[
     [HomeAssistant, ActiveConnection, dict[str, Any]], Awaitable[Any]
 ]
-type SyncCommandHandler = Callable[[HomeAssistant, ActiveConnection, dict[str, Any]], None]
+type SyncCommandHandler = Callable[
+    [HomeAssistant, ActiveConnection, dict[str, Any]], None
+]
 
 
 class ApiError(Exception):
