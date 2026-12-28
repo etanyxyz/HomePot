@@ -830,3 +830,22 @@ The owner chose "run ha-mcp on the sandbox"; everything below follows from that 
   (delivery depends on the companion app connection).
 - Set their own reminder target in Settings → Your profile (profile
   updates are caller-only by design).
+
+### Post-release hardening (after the v1.0.0 tag)
+
+- **Marketplace upgrade verified**: the published `v1.0.0` was
+  installed over the sandbox through the Marketplace API (warning
+  accepted for the test admin, refresh, install); the record moved to
+  `v1.0.0 @ fa7801b`; after a restart the release bundle serves and
+  the logs stay clean. Detail in `docs/TESTING.md`.
+- **The upgrade exposed one papercut, fixed**: an open page re-imports
+  the bundle under the new `?v=` URL while the previous evaluation
+  still holds the custom-element registry, so `customElements.define`
+  threw. `frontend/src/define-guard.ts` — imported first by the panel
+  entry — makes registration idempotent; 2 tests; verified in a real
+  browser by re-importing under a simulated update URL (no throw,
+  zero page errors). It lands after the tag, so it ships with the
+  next release; a fresh page load never triggers it.
+- **The dev loop now needs sudo**: the Marketplace-managed component
+  folder is root-owned (the plan anticipated this); dev copies use
+  `sudo rsync` and keep it root-owned.

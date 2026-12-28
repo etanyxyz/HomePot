@@ -630,3 +630,46 @@ logs."* — **22/22 checks, JOURNEY PASSED**
   never resolved and the member management was unreachable. Fixed by
   degrading membership errors to the empty view in `store.ts`, with
   three regression tests; re-shot and reviewed.
+
+### Marketplace upgrade test (definition of done)
+
+- The published `v1.0.0` release was installed over the sandbox copy
+  through the Marketplace WebSocket API — the same path as the
+  "Install another version" button: `marketplace/warning/accept` (the
+  test admin accepts the first-run warning),
+  `marketplace/repository/refresh`, then
+  `marketplace/repository/install {repository: 1514956419,
+  version: "v1.0.0"}`.
+- Result: the on-disk manifest reads `1.0.0`; the Marketplace record
+  moved from `v0.1.0-beta.1` to `version_installed: "v1.0.0",
+  installed_commit: "fa7801b"`; after a restart the panel serves the
+  release bundle (the danger-zone marker is present) and the logs stay
+  clean apart from the standing custom-integration warning.
+- **The upgrade exposed one papercut, fixed post-release**: an
+  already-open page re-imports the bundle under the new `?v=` URL
+  while the previous evaluation still holds the custom-element
+  registry, so `customElements.define` threw ("hp-donut has already
+  been used with this registry") and the reconnected panel rode the
+  error down. `frontend/src/define-guard.ts` — imported first by the
+  panel entry — makes registration idempotent (names already present
+  are skipped); 2 Vitest tests; verified in a real browser by
+  re-importing under a simulated update URL: no throw, the panel
+  renders, zero page errors. The guard lands after the `v1.0.0` tag
+  and ships with the next release; a fresh page load never triggers
+  it.
+
+### Definition of done (plan §9)
+
+- [x] All eight requirements demonstrated (phases 5–9 journeys and
+      this record).
+- [x] All tests and both validation actions pass (223 pytest +
+      137 Vitest; `Validate` and `Test` workflows green on `main`).
+- [x] No errors or warnings from HomePot in the HA logs, apart from
+      the standard custom-integration notice (the one update-time
+      frontend error is documented above and guarded post-release).
+- [x] Clean install and update through the Marketplace verified
+      (phase 1 install; the `v1.0.0` upgrade above).
+- [ ] Owner has checked it on a phone — **pending owner action**.
+- [x] No secrets or real financial data in the repository or its
+      history (test credentials live outside the repo; sandbox data
+      is made-up).

@@ -14,6 +14,9 @@
 import { LitElement, css, html, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 
+// First: make element registration idempotent for a second evaluation
+// of this bundle in the same document (see define-guard.ts).
+import "./define-guard";
 import type { PanelHass } from "./api";
 import type { ScreenContext } from "./context";
 import { buildPath, parseRoute, parentPath, type RouteInfo, type Screen } from "./router";
