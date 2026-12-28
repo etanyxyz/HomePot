@@ -328,7 +328,7 @@ Every chart has a text or table alternative, resizes with `ResizeObserver`, is d
 
 ### Phase 0 checks (do these before writing code)
 
-1. Confirm that `ha-mcp` is connected to the **Agent Sandbox VM** and not to another HA. Read the instance URL and name and record them in `docs/PROGRESS.md` (no tokens). If unsure, stop and ask.
+1. Confirm the control channel to the **Agent Sandbox VM** and that it is not another HA instance. The agent's channel is SSH (key `Agent-Sandbox`) + Docker + the HA REST/WS API with a sandbox long-lived access token. `ha-mcp` is **not required** for agent testing (owner decision, 2026-12-28); it stays installed on the sandbox for the owner's own AI assistant. Read the instance URL and name and record them in `docs/PROGRESS.md` (no tokens). If unsure, stop and ask.
 2. Read the sandbox HA version. Update it to the latest 2026.12.x if older: recent `ha-mcp` needs 2026.12.1 or newer. Back up first.
 3. Confirm you can push to the repository and restart the container.
 4. Use Python 3.14.2 or newer and a current Node LTS. Run tools in containers on the VM if the host lacks them.
@@ -380,7 +380,7 @@ Finish each phase, meet its exit test, commit, and update `docs/PROGRESS.md` bef
 
 ## 9. Testing
 
-All tests run on the Agent Sandbox VM.
+All tests run on the Agent Sandbox VM, driven over SSH + Docker and the HA REST/WS API; browser tests use Playwright in containers on the VM. The agent does not use ha-mcp (owner decision, 2026-12-28); ha-mcp remains on the sandbox for the owner's assistant.
 
 | Level | Covers |
 |---|---|

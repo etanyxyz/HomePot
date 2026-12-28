@@ -26,8 +26,12 @@ The owner chose "run ha-mcp on the sandbox"; everything below follows from that 
 
 ### Phase 0 checks — results
 
-1. **ha-mcp → sandbox**: server side complete and verified (below). **Owner action pending**:
-   update the `ha-mcp` endpoint in the OpenCode config to the sandbox URL and reconnect.
+1. **ha-mcp → sandbox**: server side complete and verified (below). **Decision (owner, 2026-12-28,
+   after the misconnection was fixed): ha-mcp is NOT required for agent testing.** The agent's
+   control channel is SSH + Docker + the HA REST/WS API with a sandbox long-lived token; browser
+   tests will use Playwright on the VM. PLAN.md Phase 0 check 1 and §9 were amended accordingly.
+   The ha-mcp server stays installed and verified on the sandbox for the owner's own assistant;
+   updating the OpenCode config is now optional (owner's discretion, not a blocker).
 2. **HA version** (check 2): sandbox was 2026.12.0 → updated to **2026.12.2**.
    - Chose 2026.12.2 over 2026.12.3 (9 days old at the time): rule 6 skips releases < 14 days old;
      2026.12.2 is 18 days old, is what production runs alongside ha-mcp, and satisfies
@@ -106,6 +110,7 @@ The owner chose "run ha-mcp on the sandbox"; everything below follows from that 
 
 ### Owner actions needed
 
-- Update the `ha-mcp` endpoint in `~/.config/opencode/opencode.jsonc` to the sandbox URL
-  (provided in chat — it contains a secret; do not commit it anywhere) and reconnect via `/mcps`.
+- ~~Update the `ha-mcp` endpoint in `~/.config/opencode/opencode.jsonc`~~ — **no longer needed for
+  agent work** (owner decision above). Optional: if the owner wants ha-mcp in their own assistant
+  sessions, the sandbox URL is in the config entry data (`secret_path`) and was provided in chat.
 - Veto window on the two version choices recorded above (HA 2026.12.2, ha-mcp v10.0.0).
