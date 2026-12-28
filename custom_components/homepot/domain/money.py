@@ -25,12 +25,21 @@ def annual_pence(amount_pence: int, frequency: Frequency) -> int:
     return amount_pence * frequency.value
 
 
+def recurring_monthly_average_pence(amount_pence: int, frequency: Frequency) -> int:
+    """Monthly average of a *recurring* amount (frequency is not None).
+
+    monthly = annual ÷ 12, rounded half up to a penny (plan §4). Callers
+    that have already excluded one-offs use this to get an ``int``.
+    """
+    return round_half_up_div(annual_pence(amount_pence, frequency), 12)
+
+
 def monthly_average_pence(amount_pence: int, frequency: Frequency | None) -> int | None:
     """Monthly average of a recurring amount; None for one-off items.
 
-    monthly = annual ÷ 12, rounded half up to a penny (plan §4). A one-off
-    has no monthly average: it counts only in the month it falls due.
+    A one-off has no monthly average: it counts only in the month it falls
+    due (plan §4).
     """
     if frequency is None:
         return None
-    return round_half_up_div(annual_pence(amount_pence, frequency), 12)
+    return recurring_monthly_average_pence(amount_pence, frequency)

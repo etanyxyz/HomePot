@@ -7,7 +7,9 @@ codes and are sent verbatim to clients.
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
+from contextlib import contextmanager
+from datetime import date
 from functools import wraps
 from typing import Any, Final
 
@@ -15,9 +17,19 @@ from homeassistant.components import websocket_api
 from homeassistant.components.websocket_api.connection import ActiveConnection
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.typing import VolDictType
+from homeassistant.util import dt as dt_util
 
 from ..const import DOMAIN
-from ..store import HomePotRuntime, MemberRecord
+from ..domain.models import FREQUENCY_NAMES
+from ..services import ConflictError, PaidError
+from ..services.members import member_by_ha_user
+from ..store import (
+    BillRecord,
+    EntryRecord,
+    HomePotRuntime,
+    IncomeRecord,
+    MemberRecord,
+)
 
 #: The plan's §3 error codes, returned to clients verbatim.
 NOT_LOADED: Final = "not_loaded"
@@ -50,6 +62,123 @@ def require_runtime(hass: HomeAssistant) -> HomePotRuntime:
     if runtime is None:
         raise ApiError(NOT_LOADED, "HomePot is not set up")
     return runtime
+
+
+def require_active_member(
+    hass: HomeAssistant, connection: ActiveConnection
+) -> MemberRecord:
+    """The caller's member record, or ``not_member`` / ``forbidden``.
+
+    Income, bills and entries need an active member; a non-member gets
+    ``not_member`` and a turned-off member ``forbidden`` (plan §3).
+    """
+    runtime = require_runtime(hass)
+    member = member_by_ha_user(runtime.data, connection.user.id)
+    if member is None:
+        raise ApiError(NOT_MEMBER, "You are not a HomePot member")
+    if not member["active"]:
+        raise ApiError(FORBIDDEN, "HomePot is turned off for you")
+    return member
+
+
+def today(hass: HomeAssistant) -> date:
+    """The current local date in the instance's time zone."""
+    return dt_util.now(dt_util.get_time_zone(hass.config.time_zone)).date()
+
+
+@contextmanager
+def service_errors() -> Iterator[None]:
+    """Map service-layer errors onto the plan's codes (plan §3)."""
+    try:
+        yield
+    except KeyError as err:
+        raise ApiError(NOT_FOUND, "No such record") from err
+    except ConflictError as err:
+        raise ApiError(CONFLICT, "The record changed; reload and try again") from err
+    except PaidError as err:
+        raise ApiError(
+            INVALID, "A share was paid on this bill; end it instead of deleting"
+        ) from err
+
+
+def positive_pence(value: object, field: str) -> int:
+    """A positive integer number of pence, or ``invalid``."""
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        raise ApiError(INVALID, f"{field} must be a positive number of pence")
+    return value
+
+
+def frequency_name(
+    value: object, one_off: bool, field: str = "frequency"
+) -> str | None:
+    """A valid recurring frequency name, or ``None`` for a one-off."""
+    if one_off:
+        return None
+    if value is None:
+        raise ApiError(INVALID, f"{field} is required unless the item is one_off")
+    if not isinstance(value, str) or value not in FREQUENCY_NAMES:
+        raise ApiError(INVALID, f"{field} must be one of {', '.join(FREQUENCY_NAMES)}")
+    return value
+
+
+def iso_date(value: object, field: str) -> date:
+    """An ISO ``YYYY-MM-DD`` date, or ``invalid``."""
+    if not isinstance(value, str):
+        raise ApiError(INVALID, f"{field} must be an ISO date (YYYY-MM-DD)")
+    try:
+        return date.fromisoformat(value)
+    except ValueError as err:
+        raise ApiError(INVALID, f"{field} must be an ISO date (YYYY-MM-DD)") from err
+
+
+def income_view(income: IncomeRecord) -> dict[str, Any]:
+    """Allow-listed view of an income record."""
+    return {
+        "id": income["id"],
+        "member_id": income["member_id"],
+        "name": income["name"],
+        "amount": income["amount"],
+        "one_off": income["one_off"],
+        "frequency": income["frequency"],
+        "anchor_date": income["anchor_date"],
+        "end_date": income["end_date"],
+        "revision": income["revision"],
+    }
+
+
+def bill_view(bill: BillRecord) -> dict[str, Any]:
+    """Allow-listed view of a bill record."""
+    return {
+        "id": bill["id"],
+        "name": bill["name"],
+        "category": bill["category"],
+        "amount": bill["amount"],
+        "one_off": bill["one_off"],
+        "frequency": bill["frequency"],
+        "anchor_date": bill["anchor_date"],
+        "end_date": bill["end_date"],
+        "split": bill["split"],
+        "needs_review": bill["needs_review"],
+        "notes": bill["notes"],
+        "created": bill["created"],
+        "revision": bill["revision"],
+    }
+
+
+def entry_view(entry: EntryRecord) -> dict[str, Any]:
+    """Allow-listed view of an entry record."""
+    return {
+        "id": entry["id"],
+        "bill_id": entry["bill_id"],
+        "due_date": entry["due_date"],
+        "name": entry["name"],
+        "category": entry["category"],
+        "amount": entry["amount"],
+        "shares": entry["shares"],
+        "paid": entry["paid"],
+        "skipped": entry["skipped"],
+        "overridden": entry["overridden"],
+    }
 
 
 def member_view(member: MemberRecord) -> dict[str, Any]:

@@ -68,7 +68,13 @@ async def test_fresh_install_creates_initial_data(
     """A first load writes the versioned initial document (plan §3)."""
     runtime = await async_setup_data(hass)
 
-    expected: StoreData = {"members": {}, "settings": {"publish_sensors": False}}
+    expected: StoreData = {
+        "members": {},
+        "incomes": {},
+        "bills": {},
+        "entries": {},
+        "settings": {"publish_sensors": False},
+    }
     assert runtime.data == expected
     envelope = hass_storage[STORE_KEY]
     assert envelope["key"] == STORE_KEY
@@ -81,7 +87,13 @@ async def test_existing_data_at_current_version_loads(
     hass: HomeAssistant, hass_storage: dict[str, Any]
 ) -> None:
     """A stored document at the current schema loads unchanged."""
-    stored: dict[str, Any] = {"members": {}, "settings": {"publish_sensors": True}}
+    stored: dict[str, Any] = {
+        "members": {},
+        "incomes": {},
+        "bills": {},
+        "entries": {},
+        "settings": {"publish_sensors": True},
+    }
     hass_storage[STORE_KEY] = _envelope(stored)
 
     runtime = await async_setup_data(hass)
@@ -89,17 +101,21 @@ async def test_existing_data_at_current_version_loads(
     assert runtime.data == stored
 
 
-async def test_older_minor_version_falls_back_to_data(
+async def test_minor_v1_store_migrates_to_v2(
     hass: HomeAssistant, hass_storage: dict[str, Any]
 ) -> None:
-    """A minor-version mismatch without a migration keeps the data —
-    only major versions require one (HA Store convention)."""
+    """A (1,1) store migrates to (1,2): the phase-4 collections are added
+    and existing data is untouched (plan §3 migration function)."""
     stored: dict[str, Any] = {"members": {}, "settings": {"publish_sensors": True}}
-    hass_storage[STORE_KEY] = _envelope(stored, minor=STORE_MINOR_VERSION - 1)
+    hass_storage[STORE_KEY] = _envelope(stored, minor=1)
 
     runtime = await async_setup_data(hass)
 
-    assert runtime.data == stored
+    assert runtime.data["members"] == {}
+    assert runtime.data["settings"] == {"publish_sensors": True}
+    assert runtime.data["incomes"] == {}
+    assert runtime.data["bills"] == {}
+    assert runtime.data["entries"] == {}
 
 
 async def test_unmigratable_version_raises_files_issue_and_keeps_data(

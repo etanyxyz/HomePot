@@ -250,3 +250,70 @@ The owner chose "run ha-mcp on the sandbox"; everything below follows from that 
   agent work** (owner decision above). Optional: if the owner wants ha-mcp in their own assistant
   sessions, the sandbox URL is in the config entry data (`secret_path`) and was provided in chat.
 - Veto window on the two version choices recorded above (HA 2026.12.2, ha-mcp v10.0.0).
+---
+
+## Phase 4 — Income and bills (done 2026-12-28)
+
+### What was built
+
+- **Store v2** (`store.py`): minor_version 1 → 2 adds `incomes`, `bills` and
+  `entries` collections; a strict `(1,1) → (1,2)` migration plus an
+  `_ensure_schema` safety net at load. The real sandbox store (written by
+  the Phase 3 build) migrated to v2 in place on first restart with the new
+  code — members intact, no data loss.
+- **Domain** (`domain/entries.py`, `models.py`, `money.py`): `sync_months`
+  (backfill floor = later of anchor month and creation month),
+  `should_recompute` (paid/overridden/past entries are history),
+  `compute_shares`, `active_recurring_income_pence`; `IncomeInput`,
+  `FREQUENCY_NAMES`, `frequency_from_name` (frequency enum values are ints —
+  occurrences/year; the store and API carry lowercase names),
+  `recurring_monthly_average_pence`.
+- **Services**: `incomes.py` (a figure change ends the old record and
+  creates a new one — history kept), `bills.py` (delete guard: `PaidError`
+  when any share was ever paid), `entries.py` (sync/recompute, pay, skip,
+  direct update marks overridden, `income_by_member` filtered by
+  `share_income_for_splits` consent).
+- **API**: `api/incomes.py`, `api/bills.py`, `api/entries.py` — the plan §3
+  command table minus goals/summary (Phase 5+). Field validators
+  (`positive_pence`, `frequency_name`, `iso_date`) in `api/auth.py`;
+  `service_errors()` maps service exceptions to the plan's error codes;
+  every write takes the runtime lock, saves, and fires `EVENT_CHANGED`.
+  Bill splits are validated **before** any mutation.
+- **Scheduler** (`scheduler.py`): sync at setup, then each local midnight
+  via `async_track_time_change`; creation is idempotent on
+  `(bill_id, due_date)`; cancelled on unload.
+
+### Decisions and deviations recorded this session
+
+- **Income-split consent escalation deferred**: the plan's "any consent off →
+  the whole bill becomes equal" escalation is *not* implemented in Phase 4.
+  Current behaviour: a member with `share_income_for_splits` off contributes
+  0; if all participants' incomes are 0 the split falls back to equal with
+  `needs_review`. The escalation lands with the consent-integration pass.
+- `set_active` creates the member record on first activation (matches the
+  plan's "admin enables members" wording).
+- ruff `max-args = 12` in `[tool.ruff.lint.pylint]` for the record
+  constructors (PLR0913/PLR0917).
+
+### Test results (this session)
+
+- Unit + integration: **126 passed** (`tests/unit` + `tests/integration`),
+  domain branch coverage **100%** (TOTAL 100%, 201 statements / 58 branches).
+- ruff check + format: clean. mypy strict: clean (41 files).
+- New integration tests: `test_money_api.py` (14: incomes CRUD + privacy +
+  conflict, bills CRUD + split validation + preview, entries pay/skip/update,
+  permission matrix) and `test_entry_lifecycle.py` (4: restart does not
+  duplicate, future anchor never backfills, midnight rollover creates the
+  next month exactly once, unload cancels the timer).
+- Sandbox journey (real HA 2026.12.2, real WebSocket, real files): 21/21
+  pre-restart checks and 6/6 post-restart checks — detail in
+  `docs/TESTING.md`. Journey script: `/tmp/opencode/hp_phase4_journey.py`
+  (run inside the `ha-test` container; never committed).
+
+### Sandbox state after this session
+
+- Phase 4 build deployed to `/srv/ha-test-config/custom_components/homepot`
+  (sudo tar — the Marketplace folder is root-owned), container restarted.
+- `.storage/homepot` is at minor_version 2: 2 members (alex, sam active),
+  incomes/bills/entries from the journey remain (intended demo data).
+- HA logs clean; zero ERROR lines in the 10 minutes after the journey.

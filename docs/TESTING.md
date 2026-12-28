@@ -171,3 +171,64 @@ guest remains a non-member) — the intended steady state for Phase 4.
 - A stray `www/.gitkeep` (resurfaced from the VM build tree during the
   format copy-back) re-triggered the phase-0 www-build-diff failure on
   `6f6e369`; removed in `7a74bef`, after which CI is fully green.
+
+## Phase 4 — Income and bills (2026-12-28)
+
+### Automated (sandbox venv, HA 2026.12.2 test harness)
+
+- `tests/unit` + `tests/integration`: **126 passed**; domain branch coverage
+  **100%**; ruff clean; mypy strict clean (41 files).
+- Phase 4 additions:
+  - `tests/unit/test_domain_entries.py`, `tests/unit/test_services.py` —
+    sync/backfill floor, recompute guards, income history, split consent
+    filtering, paid-delete guard.
+  - `tests/integration/test_money_api.py` (14 tests) — real WebSocket
+    commands with the clock frozen at 2027-03-15: income create/list/privacy,
+    figure-change history, stale-revision conflict, validation errors,
+    non-member rejection, bill create → current-month entries, preview
+    split, split validation (percent totals, unknown participants),
+    edit-after-payment (paid entry untouched, unpaid recalculated),
+    delete guard, skip, overridden edit, month boundaries.
+  - `tests/integration/test_entry_lifecycle.py` (4 tests) — restart does not
+    duplicate entries (ids survive), future anchor never backfills (April
+    skipped when the anchor is May), midnight rollover creates the next
+    month exactly once and repeats are idempotent, unload cancels the timer.
+
+### Sandbox journey (real instance, real WebSocket)
+
+Script `/tmp/opencode/hp_phase4_journey.py`, run inside `ha-test` against
+`http://127.0.0.1:8123` with the four test users (login flow → per-user
+access tokens).
+
+**Pre-restart (fresh store, 21/21 PASS):**
+
+1. admin enables alex and sam
+2. alex creates income (3000.00 monthly)
+3. sam creates income (2000.00 monthly)
+4. income privacy — alex's list shows only his own records
+5. guest rejected (`not_member`)
+6. consent opt-in for both members (`profile/update`)
+7. preview income split — 3000:2000 → 60000/40000 pence
+8. alex creates the Rent bill (income split)
+9. sam creates a weekly Wifi bill
+10. month/get shows the rent entry with income-weighted shares
+11. alex pays his share
+12. bill amount update (1000.00 → 1200.00)
+13. paid entry untouched after the edit (amount and paid map intact)
+14. delete blocked after payment (`invalid`)
+15. income figure change keeps history (new record, old one ended)
+16. old salary ended, not deleted
+17. another entry exists to edit
+18. skip entry
+19. entry edit marks overridden
+
+**Post-restart (container restarted, 6/6 PASS):**
+
+1. alex and sam are members (store reloaded)
+2. bills persisted (2)
+3. incomes persisted (alex: ended + new)
+4. guest still rejected
+5. no duplicate rent entries after restart (idempotent re-sync)
+6. paid state persisted (amount 1000.00, alex's payment date intact)
+
+HA logs: zero ERROR lines after both passes.

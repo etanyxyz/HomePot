@@ -37,6 +37,11 @@ select = [
 # Tests assert against literal figures; magic numbers are the point there.
 "tests/**" = ["S101", "ANN", "PLR2004"]
 
+[tool.ruff.lint.pylint]
+# Record constructors mirror the plan's data model and legitimately take
+# many fields (a bill has ten); 12 is a deliberate ceiling, not a smell.
+max-args = 12
+
 [tool.mypy]
 python_version = "3.14"
 strict = true

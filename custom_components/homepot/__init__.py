@@ -12,7 +12,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 
-from . import api, store
+from . import api, scheduler, store
 from .const import (
     DOMAIN,
     PANEL_ICON,
@@ -51,9 +51,10 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Set up a HomePot entry: load the store, register the panel."""
+    """Set up a HomePot entry: load the store, sync entries, register the panel."""
     runtime = await store.async_setup_data(hass)
     hass.data[DOMAIN] = runtime
+    runtime.cancel_scheduler = scheduler.async_start(hass)
     await panel_custom.async_register_panel(
         hass,
         frontend_url_path=PANEL_URL_PATH,
@@ -68,7 +69,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Unload a HomePot entry: remove the panel and the live runtime."""
+    """Unload a HomePot entry: stop the scheduler, remove panel and runtime."""
+    runtime: store.HomePotRuntime | None = hass.data.get(DOMAIN)
+    if runtime is not None and runtime.cancel_scheduler is not None:
+        runtime.cancel_scheduler()
     frontend.async_remove_panel(hass, PANEL_URL_PATH)
     hass.data.pop(DOMAIN, None)
     return True
