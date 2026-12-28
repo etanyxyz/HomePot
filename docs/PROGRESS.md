@@ -1,0 +1,111 @@
+# HomePot — progress log
+
+One section per session. Read at the start of every session (plan rule 5).
+Record: what was tested, results, decisions, and anything the owner must do.
+Never record tokens, passwords or secret URLs here (plan rule 2).
+
+---
+
+## Phase 0 — Foundations (in progress; session of 2026-12-28)
+
+### Sandbox instance identity (confirmed — plan Phase 0 check 1)
+
+- Host: `agent-sandbox` VM, **192.168.1.11**, user `etany` (SSH key `Agent-Sandbox`, passwordless sudo).
+- Container: `ha-test`, image **pinned** to `ghcr.io/home-assistant/home-assistant:2026.12.2`,
+  config `/srv/ha-test-config` → `/config`, published ports **8123** (HA) and **9584** (ha-mcp direct),
+  restart policy `unless-stopped`, `TZ=Europe/Berlin`.
+- HA instance: `http://192.168.1.11:8123`, version **2026.12.2**, location name "Home",
+  timezone Europe/Berlin, state RUNNING.
+- The production HA at 192.168.1.10 was **not** modified at any point (read-only probes only,
+  before the misconnection was discovered).
+
+Why this section exists: at session start, `ha-mcp` was found to point at the **production**
+instance (it reported HA 2026.12.2 with 338 sensors and production devices — Katie's iPhone,
+Sonarr/Immich, radiators — while the sandbox registry had 270 different entities on HA 2026.12.0).
+The owner chose "run ha-mcp on the sandbox"; everything below follows from that choice.
+
+### Phase 0 checks — results
+
+1. **ha-mcp → sandbox**: server side complete and verified (below). **Owner action pending**:
+   update the `ha-mcp` endpoint in the OpenCode config to the sandbox URL and reconnect.
+2. **HA version** (check 2): sandbox was 2026.12.0 → updated to **2026.12.2**.
+   - Chose 2026.12.2 over 2026.12.3 (9 days old at the time): rule 6 skips releases < 14 days old;
+     2026.12.2 is 18 days old, is what production runs alongside ha-mcp, and satisfies
+     ha-mcp's ≥ 2026.12.1 requirement.
+   - Backup taken **before** the update: `/srv/ha-test-config-backup-2026-12-28.tar.gz` (28.8 MB).
+     (Previous backup on the VM: 2026-12-05.)
+   - Procedure: `docker pull` → `docker stop` → tar backup → `docker rm` → `docker run` with the
+     pinned tag and the extra `-p 9584:9584`. HA came up clean; the recorder logged one
+     "could not validate … shutdown cleanly / ended unfinished session" warning after `docker stop`
+     (it auto-recovers; API, integrations and data verified healthy afterwards).
+3. **Repo push + container restart** (check 3): push to `etanyxyz/HomePot` verified
+   (commit `8fdc9d1`, docs/PLAN.md). Container restarted twice (upgrade, and a restart test
+   after installing ha-mcp).
+4. **Toolchain** (check 4): sandbox Python **3.14.4** (≥ 3.14.2 ✓). Node is not on the host;
+   the current LTS is **v26.15.1 "Lithium"** — frontend tooling will run in a `node:26`
+   container on the VM (the VM's existing `node:22-alpine` image is too old; pull 26 when needed).
+5. **pytest-homeassistant** (check 5): exists on PyPI; we pin **2026.12.2** (same version as the
+   sandbox HA). `pytest-homeassistant-custom-component` must NOT be installed. Actual install
+   happens when the test suite is scaffolded.
+6. **Pinning** (check 6): every dependency pinned; releases < 14 days old skipped.
+   Documented deviation: **ha-mcp v10.0.0** (1 day old at install) — it is the version the
+   Marketplace catalog offers, and the previous stable v9.5.0 has no installable artifact
+   (no release ZIP). ha-mcp is development infrastructure, not a repo dependency.
+   Fallback if the owner objects: pin an older catalog version or hand-install a ≥ 14-day ZIP.
+7. **Test users** `hp_admin`, `hp_alex`, `hp_sam`, `hp_guest` (check 7): **not yet created**.
+   Need to settle the supported user-creation path first (no public REST/WS user-creation API
+   found yet). Passwords stay outside the repo.
+
+### ha-mcp server on the sandbox (what was built and tested)
+
+- Installed the **HA-MCP integration v10.0.0** (domain `ha_mcp_tools`) through the Marketplace
+  WebSocket API (`marketplace/repository/install`, catalog repository id `1056618941`).
+  The Marketplace first-run warning and GitHub connection were **already done on 2026-12-05**
+  (`marketplace/info`: `warning_accepted=true`, `github_connected=true`) — no owner action needed.
+- Created the **"HA-MCP Server"** config entry through the REST config-flow API:
+  `bind_host=0.0.0.0` (LAN), remote access/webhook **disabled** (direct port only), entry state
+  `loaded`, no HA errors or exceptions in the log before/after.
+- Server credential: a proper long-lived access token created with the official
+  `auth/long_lived_access_token` WebSocket command (the same one the profile UI uses),
+  lifespan 365 days, client name "ha-mcp server (HomePot sandbox)", for user `etany` (admin).
+  The token lives only in the config entry data — never in the repo.
+- Connect URL: `http://192.168.1.11:9584/private_<secret>` — the secret (`secret_path`) is stored
+  in the config entry and in the owner's OpenCode config; deliberately not recorded here.
+  Verified **stable across an HA restart**.
+- Tests run:
+  - MCP `initialize` handshake from the dev host over LAN: HTTP 200, SSE stream,
+    `serverInfo {"name":"ha-mcp","version":"10.0.0"}`, protocol 2025-06-18. ✓ (twice: before
+    and after an HA restart)
+  - Port 9584 answers within ~20 s of container start. ✓
+  - `GET /api/` and `/api/config` with the exchanged JWT: 200. ✓ (version 2026.12.2 confirmed via API)
+- Note: `marketplace/repositories/list` over WS drops the connection (observed twice, no HA log
+  error). Not needed for anything in this plan; catalog data was read from `data-v2.hacs.xyz`
+  instead. Worth remembering if Marketplace tooling is ever scripted.
+
+### Auth findings (apply to all sandbox API work)
+
+- In HA 2026.12 a "long-lived access token" **is a JWT**: signed per refresh-token entry with
+  `exp = lifespan (days)`. Raw legacy hex LLAT strings are **not** accepted as Bearer tokens —
+  they only work as `refresh_token` in `POST /auth/token` (exchange yields a 30-min JWT for the
+  `tasks-dev` entry; `access_token_expiration=1800`).
+- The previous session's `tests_tasks/.token` (`tasks-dev`, raw LLAT for user `etany`) still works
+  via that exchange and was left in place (reversible per its own docstring).
+- `/api/config` works; `/api/config/` (trailing slash) 404s on 2026.12.
+
+### Remaining Phase 0 work
+
+- [ ] Repo skeleton per plan §2 (pyproject.toml, hacs.json, `custom_components/homepot/` package,
+      `frontend/` scaffold, `tests/`, `.github/workflows/`)
+- [ ] CI: `validate.yml` (hassfest + hacs action), `test.yml` (lint/type/pytest/vitest + www build
+      check), `release.yml` (tag must match manifest version)
+- [ ] `homepot` manifest + config flow (single_config_entry) + panel/static-path registration per §3
+- [ ] Empty Lit panel built to committed `www/homepot-panel.js`; brand icon — original pot artwork
+      (256 + 512 px)
+- [ ] Create test users `hp_admin`, `hp_alex`, `hp_sam`, `hp_guest` (never enabled)
+- [ ] **Exit test: panel opens in the sandbox; CI green**
+
+### Owner actions needed
+
+- Update the `ha-mcp` endpoint in `~/.config/opencode/opencode.jsonc` to the sandbox URL
+  (provided in chat — it contains a secret; do not commit it anywhere) and reconnect via `/mcps`.
+- Veto window on the two version choices recorded above (HA 2026.12.2, ha-mcp v10.0.0).
