@@ -75,6 +75,7 @@ async def test_fresh_install_creates_initial_data(
         "entries": {},
         "goals": {},
         "contributions": {},
+        "reminders_sent": {},
         "settings": {"publish_sensors": False},
     }
     assert runtime.data == expected
@@ -96,6 +97,7 @@ async def test_existing_data_at_current_version_loads(
         "entries": {},
         "goals": {},
         "contributions": {},
+        "reminders_sent": {},
         "settings": {"publish_sensors": True},
     }
     hass_storage[STORE_KEY] = _envelope(stored)
@@ -122,19 +124,22 @@ async def test_minor_v1_store_migrates_to_current(
     assert runtime.data["entries"] == {}
     assert runtime.data["goals"] == {}
     assert runtime.data["contributions"] == {}
+    assert runtime.data["reminders_sent"] == {}
     # The migration must persist, not just patch the in-memory copy:
     # a file stamped with a schema it lacks is the bug this guards.
     envelope = hass_storage[STORE_KEY]
     assert envelope["minor_version"] == STORE_MINOR_VERSION
     assert "goals" in envelope["data"]
     assert "contributions" in envelope["data"]
+    assert "reminders_sent" in envelope["data"]
 
 
-async def test_minor_v2_store_migrates_to_v3(
+async def test_minor_v2_store_migrates_to_current(
     hass: HomeAssistant, hass_storage: dict[str, Any]
 ) -> None:
-    """A (1,2) store — the phase-4 schema — gains goals and
-    contributions in place, keeping every existing record (phase 6)."""
+    """A (1,2) store — the phase-4 schema — gains goals, contributions and
+    reminders_sent in place, keeping every existing record (phases 6 and
+    8)."""
     stored: dict[str, Any] = {
         "members": {"m1": {"id": "m1", "active": True}},
         "incomes": {},
@@ -149,6 +154,7 @@ async def test_minor_v2_store_migrates_to_v3(
     assert runtime.data["members"] == {"m1": {"id": "m1", "active": True}}
     assert runtime.data["goals"] == {}
     assert runtime.data["contributions"] == {}
+    assert runtime.data["reminders_sent"] == {}
     # Persisted, not just in memory (regression: HA's Store only runs
     # migrations through an overridden _async_migrate_func).
     envelope = hass_storage[STORE_KEY]
@@ -157,6 +163,32 @@ async def test_minor_v2_store_migrates_to_v3(
     assert envelope["data"]["members"] == {"m1": {"id": "m1", "active": True}}
     assert envelope["data"]["goals"] == {}
     assert envelope["data"]["contributions"] == {}
+    assert envelope["data"]["reminders_sent"] == {}
+
+
+async def test_minor_v3_store_migrates_to_current(
+    hass: HomeAssistant, hass_storage: dict[str, Any]
+) -> None:
+    """A (1,3) store — the phase-6 schema — gains reminders_sent in place
+    (phase 8), keeping every existing record."""
+    stored: dict[str, Any] = {
+        "members": {"m1": {"id": "m1", "active": True}},
+        "incomes": {},
+        "bills": {},
+        "entries": {},
+        "goals": {},
+        "contributions": {},
+        "settings": {"publish_sensors": False},
+    }
+    hass_storage[STORE_KEY] = _envelope(stored, minor=3)
+
+    runtime = await async_setup_data(hass)
+
+    assert runtime.data["members"] == {"m1": {"id": "m1", "active": True}}
+    assert runtime.data["reminders_sent"] == {}
+    envelope = hass_storage[STORE_KEY]
+    assert envelope["minor_version"] == STORE_MINOR_VERSION
+    assert envelope["data"]["reminders_sent"] == {}
 
 
 async def test_unmigratable_version_raises_files_issue_and_keeps_data(

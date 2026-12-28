@@ -18,7 +18,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { HomePotApiError } from "../api";
 import type { ScreenContext } from "../context";
 import "../components/dialog";
-import type { Candidate, Entry, OwnMember } from "../types";
+import type { Candidate, Entry, NotifyTarget, OwnMember } from "../types";
 
 /** The member colour palette, mirrored from the backend store. */
 const PALETTE = [
@@ -72,7 +72,8 @@ export class ScreenSettings extends LitElement {
     }
     .field input[type="text"],
     .field input[type="number"],
-    .field input[type="time"] {
+    .field input[type="time"],
+    .field select {
       min-height: 44px;
       font: inherit;
       color: var(--primary-text-color);
@@ -83,7 +84,8 @@ export class ScreenSettings extends LitElement {
       box-sizing: border-box;
       width: 100%;
     }
-    .field input:focus-visible {
+    .field input:focus-visible,
+    .field select:focus-visible {
       outline: 2px solid var(--primary-color, #1f6f8b);
       outline-offset: 1px;
     }
@@ -228,6 +230,18 @@ export class ScreenSettings extends LitElement {
   @state()
   private remindTime = "09:00";
 
+  /** The member's reminder target: a notify entity id, or null (plan §6). */
+  @state()
+  private notifyTarget: string | null = null;
+
+  /** The notify entities this instance offers (loaded for members). */
+  @state()
+  private notifyTargets: NotifyTarget[] = [];
+
+  /** The admin sensor switch; null until the admin section loads. */
+  @state()
+  private publishSensors: boolean | null = null;
+
   @state()
   private initialised = false;
 
@@ -280,9 +294,20 @@ export class ScreenSettings extends LitElement {
       this.displayName = member.display_name;
       this.colour = member.colour;
       this.shareIncome = member.share_income_for_splits;
+      this.notifyTarget = member.notify_target;
       this.remindDays = member.remind_days_before;
       this.remindTime = member.remind_time;
       this.initialised = true;
+    }
+    if (member !== undefined && member !== null) {
+      void store.api
+        .notifyTargets()
+        .then((result) => {
+          this.notifyTargets = result.targets ?? [];
+        })
+        .catch(() => {
+          // The picker stays at "No reminders" until the next refresh.
+        });
     }
     const session = store.state.session;
     if (session !== null && session.is_admin) {
@@ -302,6 +327,14 @@ export class ScreenSettings extends LitElement {
         .catch(() => {
           this.fullMembers = [];
         });
+      void store.api
+        .settingsGet()
+        .then((result) => {
+          this.publishSensors = result.publish_sensors;
+        })
+        .catch(() => {
+          this.publishSensors = null;
+        });
     }
   }
 
@@ -318,6 +351,7 @@ export class ScreenSettings extends LitElement {
         display_name: this.displayName.trim(),
         colour: this.colour,
         share_income_for_splits: this.shareIncome,
+        notify_target: this.notifyTarget,
         remind_days_before: this.remindDays,
         remind_time: this.remindTime,
       });
@@ -327,6 +361,21 @@ export class ScreenSettings extends LitElement {
       this.error = err instanceof Error ? err.message : "Saving failed.";
     } finally {
       this.saving = false;
+    }
+  }
+
+  /** The admin sensor switch: optimistic, reverted on failure (plan §6). */
+  private async toggleSensors(publish: boolean): Promise<void> {
+    const ctx = this.ctx;
+    if (ctx === null) {
+      return;
+    }
+    this.publishSensors = publish;
+    try {
+      await ctx.store.api.settingsUpdate(publish);
+    } catch (err) {
+      this.publishSensors = !publish;
+      this.error = err instanceof HomePotApiError ? err.message : "Updating the sensors failed.";
     }
   }
 
@@ -585,6 +634,37 @@ export class ScreenSettings extends LitElement {
             }}
           />
         </div>
+        <div class="field">
+          <label for="set-notify-target">Send bill reminders to</label>
+          <select
+            id="set-notify-target"
+            @change=${(event: Event) => {
+              const value = (event.target as HTMLSelectElement).value;
+              this.notifyTarget = value === "" ? null : value;
+              this.saved = false;
+            }}
+          >
+            <option value="" ?selected=${this.notifyTarget === null}>No reminders</option>
+            ${
+              this.notifyTarget !== null &&
+              !this.notifyTargets.some((target) => target.id === this.notifyTarget)
+                ? html`<option value=${this.notifyTarget} selected>
+                    ${this.notifyTarget} (no longer available)
+                  </option>`
+                : ""
+            }
+            ${this.notifyTargets.map(
+              (target) => html`
+                <option value=${target.id} ?selected=${this.notifyTarget === target.id}>
+                  ${target.name}
+                </option>
+              `,
+            )}
+          </select>
+          <p class="warning" style="font-size: 0.8125rem; opacity: 0.8; margin: 4px 0 0">
+            Reminders name the bill and its due date — never amounts or anyone's income.
+          </p>
+        </div>
         <button class="primary" ?disabled=${this.saving} @click=${() => void this.saveProfile()}>
           ${this.saving ? "Saving…" : "Save profile"}
         </button>
@@ -668,6 +748,29 @@ export class ScreenSettings extends LitElement {
                 )}
               </ul>`
         }
+      </section>
+
+      <section>
+        <h2>Sensors</h2>
+        <div class="consent">
+          <input
+            id="set-publish-sensors"
+            type="checkbox"
+            .checked=${this.publishSensors === true}
+            ?disabled=${this.publishSensors === null}
+            @change=${(event: Event) =>
+              void this.toggleSensors((event.target as HTMLInputElement).checked)}
+          />
+          <div>
+            <label for="set-publish-sensors">Publish household sensors</label>
+            <p class="warning">
+              Turning this on creates Home Assistant sensor entities — monthly and yearly bills
+              totals, unpaid bills this month, the next bill due, and one progress sensor per joint
+              goal. Every Home Assistant user can see them; no personal data is published. Turning
+              it off removes the entities.
+            </p>
+          </div>
+        </div>
       </section>
     `;
   }

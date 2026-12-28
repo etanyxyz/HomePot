@@ -29,7 +29,7 @@ var e = globalThis, t = e.ShadowRoot && (e.ShadyCSS === void 0 || e.ShadyCSS.nat
 	let t = "";
 	for (let n of e.cssRules) t += n.cssText;
 	return a(t);
-})(e) : e, { is: l, defineProperty: u, getOwnPropertyDescriptor: d, getOwnPropertyNames: ee, getOwnPropertySymbols: te, getPrototypeOf: ne } = Object, f = globalThis, re = f.trustedTypes, ie = re ? re.emptyScript : "", ae = f.reactiveElementPolyfillSupport, p = (e, t) => e, m = {
+})(e) : e, { is: l, defineProperty: u, getOwnPropertyDescriptor: d, getOwnPropertyNames: ee, getOwnPropertySymbols: te, getPrototypeOf: ne } = Object, f = globalThis, re = f.trustedTypes, ie = re ? re.emptyScript : "", ae = f.reactiveElementPolyfillSupport, p = (e, t) => e, oe = {
 	toAttribute(e, t) {
 		switch (t) {
 			case Boolean:
@@ -58,23 +58,23 @@ var e = globalThis, t = e.ShadowRoot && (e.ShadyCSS === void 0 || e.ShadyCSS.nat
 		}
 		return n;
 	}
-}, oe = (e, t) => !l(e, t), se = {
+}, se = (e, t) => !l(e, t), ce = {
 	attribute: !0,
 	type: String,
-	converter: m,
+	converter: oe,
 	reflect: !1,
 	useDefault: !1,
-	hasChanged: oe
+	hasChanged: se
 };
 Symbol.metadata ??= Symbol("metadata"), f.litPropertyMetadata ??= /* @__PURE__ */ new WeakMap();
-var h = class extends HTMLElement {
+var m = class extends HTMLElement {
 	static addInitializer(e) {
 		this._$Ei(), (this.l ??= []).push(e);
 	}
 	static get observedAttributes() {
 		return this.finalize(), this._$Eh && [...this._$Eh.keys()];
 	}
-	static createProperty(e, t = se) {
+	static createProperty(e, t = ce) {
 		if (t.state && (t.attribute = !1), this._$Ei(), this.prototype.hasOwnProperty(e) && ((t = Object.create(t)).wrapped = !0), this.elementProperties.set(e, t), !t.noAccessor) {
 			let n = Symbol(), r = this.getPropertyDescriptor(e, n, t);
 			r !== void 0 && u(this.prototype, e, r);
@@ -100,7 +100,7 @@ var h = class extends HTMLElement {
 		};
 	}
 	static getPropertyOptions(e) {
-		return this.elementProperties.get(e) ?? se;
+		return this.elementProperties.get(e) ?? ce;
 	}
 	static _$Ei() {
 		if (this.hasOwnProperty(p("elementProperties"))) return;
@@ -171,14 +171,14 @@ var h = class extends HTMLElement {
 	_$ET(e, t) {
 		let n = this.constructor.elementProperties.get(e), r = this.constructor._$Eu(e, n);
 		if (r !== void 0 && !0 === n.reflect) {
-			let i = (n.converter?.toAttribute === void 0 ? m : n.converter).toAttribute(t, n.type);
+			let i = (n.converter?.toAttribute === void 0 ? oe : n.converter).toAttribute(t, n.type);
 			this._$Em = e, i == null ? this.removeAttribute(r) : this.setAttribute(r, i), this._$Em = null;
 		}
 	}
 	_$AK(e, t) {
 		let n = this.constructor, r = n._$Eh.get(e);
 		if (r !== void 0 && this._$Em !== r) {
-			let e = n.getPropertyOptions(r), i = typeof e.converter == "function" ? { fromAttribute: e.converter } : e.converter?.fromAttribute === void 0 ? m : e.converter;
+			let e = n.getPropertyOptions(r), i = typeof e.converter == "function" ? { fromAttribute: e.converter } : e.converter?.fromAttribute === void 0 ? oe : e.converter;
 			this._$Em = r;
 			let a = i.fromAttribute(t, e.type);
 			this[r] = a ?? this._$Ej?.get(r) ?? a, this._$Em = null;
@@ -187,7 +187,7 @@ var h = class extends HTMLElement {
 	requestUpdate(e, t, n, r = !1, i) {
 		if (e !== void 0) {
 			let a = this.constructor;
-			if (!1 === r && (i = this[e]), n ??= a.getPropertyOptions(e), !((n.hasChanged ?? oe)(i, t) || n.useDefault && n.reflect && i === this._$Ej?.get(e) && !this.hasAttribute(a._$Eu(e, n)))) return;
+			if (!1 === r && (i = this[e]), n ??= a.getPropertyOptions(e), !((n.hasChanged ?? se)(i, t) || n.useDefault && n.reflect && i === this._$Ej?.get(e) && !this.hasAttribute(a._$Eu(e, n)))) return;
 			this.C(e, t, n);
 		}
 		!1 === this.isUpdatePending && (this._$ES = this._$EP());
@@ -251,9 +251,9 @@ var h = class extends HTMLElement {
 	updated(e) {}
 	firstUpdated(e) {}
 };
-h.elementStyles = [], h.shadowRootOptions = { mode: "open" }, h[p("elementProperties")] = /* @__PURE__ */ new Map(), h[p("finalized")] = /* @__PURE__ */ new Map(), ae?.({ ReactiveElement: h }), (f.reactiveElementVersions ??= []).push("2.1.2");
+m.elementStyles = [], m.shadowRootOptions = { mode: "open" }, m[p("elementProperties")] = /* @__PURE__ */ new Map(), m[p("finalized")] = /* @__PURE__ */ new Map(), ae?.({ ReactiveElement: m }), (f.reactiveElementVersions ??= []).push("2.1.2");
 // node_modules/lit-html/lit-html.js
-var ce = globalThis, le = (e) => e, ue = ce.trustedTypes, de = ue ? ue.createPolicy("lit-html", { createHTML: (e) => e }) : void 0, fe = "$lit$", g = `lit$${Math.random().toFixed(9).slice(2)}$`, pe = "?" + g, me = `<${pe}>`, _ = document, v = () => _.createComment(""), y = (e) => e === null || typeof e != "object" && typeof e != "function", he = Array.isArray, ge = (e) => he(e) || typeof e?.[Symbol.iterator] == "function", _e = "[ 	\n\f\r]", b = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, ve = /-->/g, ye = />/g, x = RegExp(`>|${_e}(?:([^\\s"'>=/]+)(${_e}*=${_e}*(?:[^ \t\n\f\r"'\`<>=]|("|')|))|$)`, "g"), be = /'/g, xe = /"/g, Se = /^(?:script|style|textarea|title)$/i, Ce = (e) => (t, ...n) => ({
+var le = globalThis, ue = (e) => e, h = le.trustedTypes, de = h ? h.createPolicy("lit-html", { createHTML: (e) => e }) : void 0, fe = "$lit$", g = `lit$${Math.random().toFixed(9).slice(2)}$`, pe = "?" + g, me = `<${pe}>`, _ = document, v = () => _.createComment(""), y = (e) => e === null || typeof e != "object" && typeof e != "function", he = Array.isArray, ge = (e) => he(e) || typeof e?.[Symbol.iterator] == "function", _e = "[ 	\n\f\r]", b = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, ve = /-->/g, ye = />/g, x = RegExp(`>|${_e}(?:([^\\s"'>=/]+)(${_e}*=${_e}*(?:[^ \t\n\f\r"'\`<>=]|("|')|))|$)`, "g"), be = /'/g, xe = /"/g, Se = /^(?:script|style|textarea|title)$/i, Ce = (e) => (t, ...n) => ({
 	_$litType$: e,
 	strings: t,
 	values: n
@@ -298,7 +298,7 @@ var Ee = (e, t) => {
 				if (Se.test(i.tagName)) {
 					let e = i.textContent.split(g), t = e.length - 1;
 					if (t > 0) {
-						i.textContent = ue ? ue.emptyScript : "";
+						i.textContent = h ? h.emptyScript : "";
 						for (let n = 0; n < t; n++) i.append(e[n], v()), E.nextNode(), c.push({
 							type: 2,
 							index: ++a
@@ -408,8 +408,8 @@ var Oe = class {
 	}
 	_$AR(e = this._$AA.nextSibling, t) {
 		for (this._$AP?.(!1, !0, t); e !== this._$AB;) {
-			let t = le(e).nextSibling;
-			le(e).remove(), e = t;
+			let t = ue(e).nextSibling;
+			ue(e).remove(), e = t;
 		}
 	}
 	setConnected(e) {
@@ -474,7 +474,7 @@ var Oe = class {
 		D(this, e);
 	}
 };
-(0, ce.litHtmlPolyfillSupport)?.(De, ke), (ce.litHtmlVersions ??= []).push("3.3.3");
+(0, le.litHtmlPolyfillSupport)?.(De, ke), (le.litHtmlVersions ??= []).push("3.3.3");
 var Fe = (e, t, n) => {
 	let r = n?.renderBefore ?? t, i = r._$litPart$;
 	if (i === void 0) {
@@ -482,7 +482,7 @@ var Fe = (e, t, n) => {
 		r._$litPart$ = i = new ke(t.insertBefore(v(), e), e, void 0, n ?? {});
 	}
 	return i._$AI(e), i;
-}, Ie = globalThis, O = class extends h {
+}, Ie = globalThis, O = class extends m {
 	constructor() {
 		super(...arguments), this.renderOptions = { host: this }, this._$Do = void 0;
 	}
@@ -513,9 +513,9 @@ var k = (e) => (t, n) => {
 }, Le = {
 	attribute: !0,
 	type: String,
-	converter: m,
+	converter: oe,
 	reflect: !1,
-	hasChanged: oe
+	hasChanged: se
 }, Re = (e = Le, t, n) => {
 	let { kind: r, metadata: i } = n, a = globalThis.litPropertyMetadata.get(i);
 	if (a === void 0 && globalThis.litPropertyMetadata.set(i, a = /* @__PURE__ */ new Map()), r === "setter" && ((e = Object.create(e)).wrapped = !0), a.set(n.name, e), r === "accessor") {
@@ -771,6 +771,15 @@ var Ue = class {
 	}
 	summaryTrends() {
 		return this.call("homepot/summary/trends");
+	}
+	settingsGet() {
+		return this.call("homepot/settings/get");
+	}
+	settingsUpdate(e) {
+		return this.call("homepot/settings/update", { publish_sensors: e });
+	}
+	notifyTargets() {
+		return this.call("homepot/notify/targets");
 	}
 };
 // src/store.ts
@@ -5018,7 +5027,7 @@ var Vt = [
 	"#00f5d4"
 ], Q = class extends O {
 	constructor(...e) {
-		super(...e), this.ctx = null, this.displayName = "", this.colour = Vt[0], this.shareIncome = !1, this.remindDays = 3, this.remindTime = "09:00", this.initialised = !1, this.saving = !1, this.saved = !1, this.error = null, this.candidates = [], this.fullMembers = [], this.pendingToggle = null, this.confirmingErase = null, this.unsubscribe = null;
+		super(...e), this.ctx = null, this.displayName = "", this.colour = Vt[0], this.shareIncome = !1, this.remindDays = 3, this.remindTime = "09:00", this.notifyTarget = null, this.notifyTargets = [], this.publishSensors = null, this.initialised = !1, this.saving = !1, this.saved = !1, this.error = null, this.candidates = [], this.fullMembers = [], this.pendingToggle = null, this.confirmingErase = null, this.unsubscribe = null;
 	}
 	static {
 		this.styles = o`
@@ -5050,7 +5059,8 @@ var Vt = [
     }
     .field input[type="text"],
     .field input[type="number"],
-    .field input[type="time"] {
+    .field input[type="time"],
+    .field select {
       min-height: 44px;
       font: inherit;
       color: var(--primary-text-color);
@@ -5061,7 +5071,8 @@ var Vt = [
       box-sizing: border-box;
       width: 100%;
     }
-    .field input:focus-visible {
+    .field input:focus-visible,
+    .field select:focus-visible {
       outline: 2px solid var(--primary-color, #1f6f8b);
       outline-offset: 1px;
     }
@@ -5198,7 +5209,9 @@ var Vt = [
 		let e = this.ctx?.store;
 		if (e === void 0) return;
 		let t = e.state.session?.member;
-		t != null && !this.initialised && (this.displayName = t.display_name, this.colour = t.colour, this.shareIncome = t.share_income_for_splits, this.remindDays = t.remind_days_before, this.remindTime = t.remind_time, this.initialised = !0);
+		t != null && !this.initialised && (this.displayName = t.display_name, this.colour = t.colour, this.shareIncome = t.share_income_for_splits, this.notifyTarget = t.notify_target, this.remindDays = t.remind_days_before, this.remindTime = t.remind_time, this.initialised = !0), t != null && e.api.notifyTargets().then((e) => {
+			this.notifyTargets = e.targets ?? [];
+		}).catch(() => {});
 		let n = e.state.session;
 		n !== null && n.is_admin && (e.api.candidates().then((e) => {
 			this.candidates = e.candidates;
@@ -5208,6 +5221,10 @@ var Vt = [
 			this.fullMembers = (e.members ?? []).filter((e) => e !== null);
 		}).catch(() => {
 			this.fullMembers = [];
+		}), e.api.settingsGet().then((e) => {
+			this.publishSensors = e.publish_sensors;
+		}).catch(() => {
+			this.publishSensors = null;
 		}));
 	}
 	async saveProfile() {
@@ -5219,6 +5236,7 @@ var Vt = [
 					display_name: this.displayName.trim(),
 					colour: this.colour,
 					share_income_for_splits: this.shareIncome,
+					notify_target: this.notifyTarget,
 					remind_days_before: this.remindDays,
 					remind_time: this.remindTime
 				}), await e.store.refresh("members"), this.saved = !0;
@@ -5226,6 +5244,17 @@ var Vt = [
 				this.error = e instanceof Error ? e.message : "Saving failed.";
 			} finally {
 				this.saving = !1;
+			}
+		}
+	}
+	async toggleSensors(e) {
+		let t = this.ctx;
+		if (t !== null) {
+			this.publishSensors = e;
+			try {
+				await t.store.api.settingsUpdate(e);
+			} catch (t) {
+				this.publishSensors = !e, this.error = t instanceof P ? t.message : "Updating the sensors failed.";
 			}
 		}
 	}
@@ -5405,6 +5434,32 @@ var Vt = [
 		}}
           />
         </div>
+        <div class="field">
+          <label for="set-notify-target">Send bill reminders to</label>
+          <select
+            id="set-notify-target"
+            @change=${(e) => {
+			let t = e.target.value;
+			this.notifyTarget = t === "" ? null : t, this.saved = !1;
+		}}
+          >
+            <option value="" ?selected=${this.notifyTarget === null}>No reminders</option>
+            ${this.notifyTarget !== null && !this.notifyTargets.some((e) => e.id === this.notifyTarget) ? S`<option value=${this.notifyTarget} selected>
+                    ${this.notifyTarget} (no longer available)
+                  </option>` : ""}
+            ${this.notifyTargets.map((e) => S`
+                <option
+                  value=${e.id}
+                  ?selected=${this.notifyTarget === e.id}
+                >
+                  ${e.name}
+                </option>
+              `)}
+          </select>
+          <p class="warning" style="font-size: 0.8125rem; opacity: 0.8; margin: 4px 0 0">
+            Reminders name the bill and its due date — never amounts or anyone's income.
+          </p>
+        </div>
         <button class="primary" ?disabled=${this.saving} @click=${() => void this.saveProfile()}>
           ${this.saving ? "Saving…" : "Save profile"}
         </button>
@@ -5467,10 +5522,32 @@ var Vt = [
                   `)}
               </ul>`}
       </section>
+
+      <section>
+        <h2>Sensors</h2>
+        <div class="consent">
+          <input
+            id="set-publish-sensors"
+            type="checkbox"
+            .checked=${this.publishSensors === !0}
+            ?disabled=${this.publishSensors === null}
+            @change=${(e) => void this.toggleSensors(e.target.checked)}
+          />
+          <div>
+            <label for="set-publish-sensors">Publish household sensors</label>
+            <p class="warning">
+              Turning this on creates Home Assistant sensor entities — monthly and yearly bills
+              totals, unpaid bills this month, the next bill due, and one progress sensor per joint
+              goal. Every Home Assistant user can see them; no personal data is published. Turning
+              it off removes the entities.
+            </p>
+          </div>
+        </div>
+      </section>
     `;
 	}
 };
-B([A({ attribute: !1 })], Q.prototype, "ctx", void 0), B([j()], Q.prototype, "displayName", void 0), B([j()], Q.prototype, "colour", void 0), B([j()], Q.prototype, "shareIncome", void 0), B([j()], Q.prototype, "remindDays", void 0), B([j()], Q.prototype, "remindTime", void 0), B([j()], Q.prototype, "initialised", void 0), B([j()], Q.prototype, "saving", void 0), B([j()], Q.prototype, "saved", void 0), B([j()], Q.prototype, "error", void 0), B([j()], Q.prototype, "candidates", void 0), B([j()], Q.prototype, "fullMembers", void 0), B([j()], Q.prototype, "pendingToggle", void 0), B([j()], Q.prototype, "confirmingErase", void 0), Q = B([k("screen-settings")], Q);
+B([A({ attribute: !1 })], Q.prototype, "ctx", void 0), B([j()], Q.prototype, "displayName", void 0), B([j()], Q.prototype, "colour", void 0), B([j()], Q.prototype, "shareIncome", void 0), B([j()], Q.prototype, "remindDays", void 0), B([j()], Q.prototype, "remindTime", void 0), B([j()], Q.prototype, "notifyTarget", void 0), B([j()], Q.prototype, "notifyTargets", void 0), B([j()], Q.prototype, "publishSensors", void 0), B([j()], Q.prototype, "initialised", void 0), B([j()], Q.prototype, "saving", void 0), B([j()], Q.prototype, "saved", void 0), B([j()], Q.prototype, "error", void 0), B([j()], Q.prototype, "candidates", void 0), B([j()], Q.prototype, "fullMembers", void 0), B([j()], Q.prototype, "pendingToggle", void 0), B([j()], Q.prototype, "confirmingErase", void 0), Q = B([k("screen-settings")], Q);
 // src/homepot-panel.ts
 var Ht = {
 	overview: "HomePot",

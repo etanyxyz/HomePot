@@ -475,3 +475,93 @@ long due list. Captured by the journey into `/tmp/opencode/hp-shots/`
 2. **Label clipping** in the Sankey and the projection line, seen in
    the first reviewed screenshots: viewBox widened to 560 and the
    target label flipped below the line when the line sits at the top.
+
+---
+
+## Phase 8 — Reminders and sensors (2026-12-28)
+
+### Automated (sandbox venv, HA 2026.12.2 test harness)
+
+- `pytest tests/unit tests/integration -q` → **219 passed** (177 from
+  Phase 7 + 42 new):
+  - `tests/unit/test_notify.py` (12): the due-window finder (time
+    passed, window edge, overdue included, skipped/paid/unclaimed
+    filters, inactive and target-less members skipped), claim
+    bookkeeping, failure release-and-retry, once-per-entry dedupe.
+  - `tests/unit/test_sensors_service.py` (10): monthly/yearly totals
+    (active recurring only, one-offs excluded), unpaid-this-month,
+    next bill due (unpaid share, date ≥ today), goal progress
+    (saved/target/percent, zero-target guard).
+  - `tests/integration/test_settings_api.py` (7): the admin switch
+    (get/update/persist/bool-validation/change-event, admin-only) and
+    `notify/targets` (live list, member-gated).
+  - `tests/integration/test_sensors.py` (8): entities appear when
+    publishing is on (four fixed + one per joint goal), values match
+    the store, renaming keeps the entity, turning off removes
+    registry + state with no trace, archiving a goal removes its
+    sensor.
+  - `tests/integration/test_reminders.py` (4): the sweep sends once,
+    a failing target retries next sweep, an unavailable target is
+    skipped, target-less members never send.
+  - `tests/integration/test_store.py`: the `(1,3)`→v4 migration test
+    (additive, records intact).
+- Domain branch coverage **100%** (`coverage report`, fail_under=100).
+- ruff check + format, mypy strict: clean.
+
+### Frontend (VM node:26-alpine container)
+
+- Vitest: **130 passed** across 13 files — 6 new settings-screen
+  tests (target picker lists the notify entities, saving sends
+  `notify_target`, a stale target stays visible as "no longer
+  available", the admin toggle saves, reverts and shows the error on
+  failure, the section is hidden from non-admins).
+- tsc --noEmit, ESLint, Prettier: clean. Build: **181,122 B**
+  (39,260 gzipped), committed at `custom_components/homepot/www/`.
+
+### Sandbox journey (real HA 2026.12.2, real WebSocket, real notify)
+
+Exit test: *"Reminder received once; no private data in states or
+logs."* — **22/22 checks, JOURNEY PASSED**
+(`/tmp/opencode/hp_phase8_journey.py`, never committed).
+
+- Setup: the admin adds the **owner (etany)** as an active member;
+  HP Alex sets `notify_target` to the instance's Samsung-phone entity
+  (discovered through `homepot/notify/targets`); a £50.00 monthly bill
+  due today is created — its entry appears immediately, unpaid, inside
+  the 3-day window.
+- **Received once**: the journey listens on core `call_service`
+  events (admin-only subscribe — `call_service` is not on HA's public
+  allowlist) and observes exactly one `notify.send_message` to the
+  target on the first sweep:
+  *"1 unpaid bill is due soon: Journey test council tax £50.00 due
+  2026-12-28."* — bill name, the member's own share, the due date.
+  `reminders_sent` claims it with a single sweep timestamp; the next
+  sweep sends nothing and the store is unchanged.
+- A first run on the dirtier sandbox showed the bundled shape: five
+  due shares (three Wifi, Playwright Rent, the test bill) in **one**
+  message, each claimed individually — the claim is per entry, the
+  delivery is one push per member per sweep.
+- **No private data**: no `sensor.homepot*` entities while publishing
+  is off; no `£` in any entity state or attribute; the log lines
+  appended during the journey contain no money figures, no bill
+  details and no failures; HomePot's own change events stay
+  area-only (unit-proven).
+- Cleanup: both journey bills ended (no future entries), the claimed
+  entries kept as history. Sweeps continue but stay silent.
+- **Owner phone check: pending** (owner action item) — the push went
+  to the `notify.sm_a525f` entity; handset delivery depends on the
+  companion app's connection. The owner should also set their own
+  reminder target in Settings → Your profile (profile updates are
+  caller-only by design).
+
+### What the journey caught (fixed before commit)
+
+1. **`subscribe_events` for `call_service` is admin-only** — HA's
+   `SUBSCRIBE_ALLOWLIST` (2026.12 hardening) rejects non-admin
+   subscribers; the journey watches through its admin connection.
+2. **Two journey assertions assumed a fresh store** — the sandbox
+   already held unpaid Phase 7 entries, so the sweep legitimately
+   claimed five shares at once; the checks now assert the
+   data-independent invariants (only the member's shares claimed, one
+   sweep stamp, store unchanged next sweep) instead of an absolute
+   count. Re-run: 22/22.

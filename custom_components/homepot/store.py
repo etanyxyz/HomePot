@@ -22,10 +22,11 @@ from .const import DOMAIN
 
 #: Storage file key and schema versions (plan §3 data model).
 #: Minor 2 added the incomes, bills and entries collections (plan phase 4);
-#: minor 3 added the goals and contributions collections (plan phase 6).
+#: minor 3 added the goals and contributions collections (plan phase 6);
+#: minor 4 added the reminders_sent collection (plan phase 8).
 STORE_KEY: Final = "homepot"
 STORE_VERSION: Final = 1
-STORE_MINOR_VERSION: Final = 3
+STORE_MINOR_VERSION: Final = 4
 
 
 class MemberRecord(TypedDict):
@@ -157,6 +158,10 @@ class StoreData(TypedDict):
     entries: dict[str, EntryRecord]
     goals: dict[str, GoalRecord]
     contributions: dict[str, ContributionRecord]
+    #: Reminder bookkeeping (plan §6): ``"<entry_id>:<member_id>"`` → the
+    #: ISO datetime the reminder was sent. Guarantees a member is
+    #: reminded about a given entry's unpaid share at most once.
+    reminders_sent: dict[str, str]
     settings: SettingsRecord
 
 
@@ -182,6 +187,8 @@ class HomePotRuntime:
     data: StoreData
     #: Cancels the midnight entry-sync timer once registered (plan §4).
     cancel_scheduler: Callable[[], None] | None = None
+    #: Cancels the reminder sweep once registered (plan §6).
+    cancel_reminders: Callable[[], None] | None = None
 
 
 def initial_data() -> StoreData:
@@ -193,6 +200,7 @@ def initial_data() -> StoreData:
         "entries": {},
         "goals": {},
         "contributions": {},
+        "reminders_sent": {},
         "settings": {"publish_sensors": False},
     }
 
@@ -210,6 +218,7 @@ def _ensure_schema(data: Mapping[str, Any]) -> dict[str, Any]:
     filled.setdefault("entries", {})
     filled.setdefault("goals", {})
     filled.setdefault("contributions", {})
+    filled.setdefault("reminders_sent", {})
     filled.setdefault("settings", {"publish_sensors": False})
     return filled
 
@@ -222,12 +231,13 @@ async def async_migrate(
     Only known sources are migrated; anything else raises, so HomePot
     never guesses at data it does not understand (plan §3). Minor 2
     added the incomes, bills and entries collections (plan phase 4);
-    minor 3 added goals and contributions (plan phase 6). Both are
-    additive, so the same fill-in-missing-collections pass serves.
+    minor 3 added goals and contributions (plan phase 6); minor 4 added
+    reminders_sent (plan phase 8). All are additive, so the same
+    fill-in-missing-collections pass serves.
     """
     if (old_version, old_minor_version) == (STORE_VERSION, STORE_MINOR_VERSION):
         return data
-    if (old_version, old_minor_version) in ((1, 1), (1, 2)):
+    if (old_version, old_minor_version) in ((1, 1), (1, 2), (1, 3)):
         return _ensure_schema(data)
     raise NotImplementedError(
         f"HomePot storage {old_version}.{old_minor_version} cannot be migrated"

@@ -17,8 +17,10 @@ import type {
   HouseholdPot,
   Income,
   MySummary,
+  NotifyTarget,
   RosterMember,
   SessionInfo,
+  SettingsInfo,
   Split,
   TrendsSummary,
 } from "./types";
@@ -126,7 +128,12 @@ export class HomePotApi {
     updates: Partial<
       Pick<
         NonNullable<SessionInfo["member"]>,
-        "display_name" | "colour" | "share_income_for_splits" | "remind_days_before" | "remind_time"
+        | "display_name"
+        | "colour"
+        | "share_income_for_splits"
+        | "notify_target"
+        | "remind_days_before"
+        | "remind_time"
       >
     >,
   ): Promise<unknown> {
@@ -309,5 +316,22 @@ export class HomePotApi {
   /** Bill totals per category for the last twelve months. */
   summaryTrends(): Promise<TrendsSummary> {
     return this.call("homepot/summary/trends");
+  }
+
+  // --- Settings and reminders (plan §6) ----------------------------------
+
+  /** The household settings an admin manages (admin only). */
+  settingsGet(): Promise<SettingsInfo> {
+    return this.call("homepot/settings/get");
+  }
+
+  /** Turn the published sensors on or off (admin only). */
+  settingsUpdate(publishSensors: boolean): Promise<SettingsInfo> {
+    return this.call("homepot/settings/update", { publish_sensors: publishSensors });
+  }
+
+  /** The notify entities a member can pick as their reminder target. */
+  notifyTargets(): Promise<{ targets: NotifyTarget[] }> {
+    return this.call("homepot/notify/targets");
   }
 }

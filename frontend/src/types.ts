@@ -201,6 +201,17 @@ export interface TrendsSummary {
   months: TrendMonth[];
 }
 
+/** The household settings an admin manages (settings/get). */
+export interface SettingsInfo {
+  publish_sensors: boolean;
+}
+
+/** A notify entity a member can pick as their reminder target. */
+export interface NotifyTarget {
+  id: string;
+  name: string;
+}
+
 /** The error codes the API uses (plan §3). */
 export type ApiErrorCode =
   | "not_loaded"

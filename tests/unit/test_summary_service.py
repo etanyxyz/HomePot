@@ -30,6 +30,7 @@ def empty_data() -> StoreData:
         "entries": {},
         "goals": {},
         "contributions": {},
+        "reminders_sent": {},
         "settings": {"publish_sensors": False},
     }
 

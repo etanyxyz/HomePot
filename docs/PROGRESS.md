@@ -623,16 +623,131 @@ The owner chose "run ha-mcp on the sandbox"; everything below follows from that 
   goal names; the screenshots' month (December 2026) holds the
   resulting entries.
 
-## Next: phase 8 — Reminders and sensors (plan §6)
+## Phase 8 — Reminders and sensors (done 2026-12-28)
 
-Starting point for a fresh session: the backend carries everything
-through goals plus the three dashboard summaries, and the panel has
-all five screens with charts in both themes. Phase 8 adds the
-reminder scheduler (notify targets live on member records already),
-the published sensors (the `publish_sensors` setting exists in the
-store but nothing publishes) and keeps private data out of states and
-logs. Exit test: a reminder is received once; no private data in
-states or logs. Read `docs/PLAN.md` §6 first; `services/` and `api/`
-follow the phase 6/7 patterns, and
-`/tmp/opencode/hp_phase7_journey.py` is the journey harness to extend
-(or the phase 4 reminder probes in `/tmp/opencode/`).
+### What was built
+
+- **Store v4** (`store.py`): `reminders_sent` collection mapping
+  `"<entry_id>:<member_id>"` → the ISO timestamp of the sweep that
+  claimed it; `STORE_MINOR_VERSION = 4`, migration accepts `(1,1)`,
+  `(1,2)` and `(1,3)` (additive fill-in, same pass as before);
+  `HomePotRuntime` grew a `cancel_reminders` callback field.
+- **Reminders** (`notify.py`): `find_due_reminders` (pure) — active
+  members with a notify target whose chosen local time has passed, for
+  unpaid non-skipped shares due within `remind_days_before` (overdue
+  included) and not yet claimed; `async_check_reminders` — claims the
+  due entries in `reminders_sent` under `runtime.lock` and saves
+  *before* sending (a repeated sweep can never double-send), releases
+  the claim when the target is unavailable or the send fails, logging
+  a warning **without amounts**; sends via the `notify.send_message`
+  entity service with the title "HomePot — bills due"; `async_start`
+  runs an immediate check, then sweeps at :00/:05/…/:55 via
+  `async_track_time_change`.
+- **Sensors** (`sensor.py`, `services/sensors.py`): the platform is
+  always forwarded at entry setup; a `_SensorManager` (captured via
+  `async_get_current_platform()`) adds and removes entities as
+  `publish_sensors` and the joint-goal set change, driven by one
+  `EVENT_CHANGED` listener registered with the entry's unload. Four
+  fixed household sensors — monthly bills total, yearly bills total,
+  unpaid this month, next bill due (the bill's name rides along as an
+  attribute) — plus one progress sensor per active joint goal
+  (saved/target/percent). Removal clears the registry entry, the
+  platform entity *and* the state, so switching off leaves no trace.
+  All figures are integer pence computed from household-level data
+  only: no income, personal goals or left-over ever reach a state.
+- **Settings API** (`api/settings.py`): admin-only `settings/get` and
+  `settings/update` (fires `{"area": "settings"}`); `notify/targets`
+  for any active member — the instance's notify platform entities read
+  live from the state machine (id + friendly name, sorted), so a
+  member picks their own target from what actually exists.
+- **Wiring** (`__init__.py`): `PLATFORMS = [Platform.SENSOR]`, forward
+  and unload; the reminder scheduler starts after setup and its cancel
+  runs on unload.
+- **UI** (`frontend/src`): `types.ts` `SettingsInfo`/`NotifyTarget`;
+  `api.ts` `settingsGet`/`settingsUpdate`/`notifyTargets` and
+  `notify_target` in the profile update; `screens/settings.ts` a
+  reminder-target picker ("No reminders" plus the live notify
+  entities — a saved target whose entity is gone stays visible as
+  "no longer available" rather than silently changing) and an
+  admin-only Sensors section with the plan's visibility warning and an
+  optimistic toggle that reverts on failure.
+
+### Decisions and deviations recorded this session
+
+- **Notify mechanism**: HA 2026.12 delivers through the
+  `notify.send_message` *entity* service on notify platform entities
+  (verified against the 2026.12.2 source); a member's `notify_target`
+  stores an entity id, and `notify/targets` discovers what the
+  instance offers rather than hard-coding platforms.
+- **One message per member per sweep** bundling every due share, with
+  the claim recorded per entry: the plan's "once per entry per member"
+  is enforced by `reminders_sent`; the batching is a UX choice (one
+  push, not five). The journey shows both shapes — five shares in one
+  message on a dirty sandbox, one share on a clean one.
+- **Claim-before-send**: claims are saved under the lock before any
+  send; a failure releases them so the next sweep retries. A crash
+  mid-send can at worst lose one reminder, never send two.
+- **Overdue shares are included**: a bill due yesterday still needs
+  chasing, once.
+- **Sensor removal is exhaustive**: registry entry + platform entity +
+  state — `async_remove_entity` alone leaves an unavailable+RESTORED
+  trace, which the plan's "turning it off removes the entities" forbids.
+- **Admins vs members**: `publish_sensors` is household policy
+  (admin-only commands); picking a reminder target is personal
+  (`notify/targets` is member-level; profile updates stay caller-only,
+  so an admin cannot set another member's target).
+- **Sweep cadence**: a five-minute idempotent sweep on the local wall
+  clock beats per-member timers — cheap, DST-safe, and restart-proof.
+- **`except (ValueError, AttributeError)` spelled out** in
+  `find_due_reminders`: Python 3.14 (PEP 758) parses the paren-less
+  form as the same tuple, but the explicit form is unambiguous and
+  portable.
+
+### Test results (this session)
+
+- Pytest: **219 passed** (177 from Phase 7 + 41 new: 12 reminder
+  unit, 10 sensor-figure unit, 7 settings API, 8 sensor platform, 4
+  reminder integration — plus the `(1,3)`→v4 migration test), domain
+  branch coverage still **100%**. ruff + mypy strict clean.
+- Vitest: **130 passed** across 13 files (124 + 6 settings-screen
+  tests: the target picker, the stale-target option, save wiring, the
+  admin toggle, revert-on-failure, hidden from non-admins). ESLint,
+  Prettier, tsc strict: clean. Bundle 181,122 B (39,260 gzipped).
+- Sandbox journey (real HA 2026.12.2, real WebSocket, real notify
+  platform): **22/22 checks, JOURNEY PASSED** — the owner added as a
+  member, the reminder **received once** (observed as a `call_service`
+  event on `notify.send_message` to the Samsung phone entity, naming
+  the bill, the member's own share and the due date), every claim
+  stamped by a single sweep, the next sweep silent and the store
+  unchanged, no sensor entities while publishing is off, no money
+  figures in any state or in the appended log lines. Detail in
+  `docs/TESTING.md`. Journey script:
+  `/tmp/opencode/hp_phase8_journey.py` (never committed).
+- Exit test (plan phase 8): reminder received once; no private data in
+  states or logs — **passed**.
+
+### Sandbox state after this session
+
+- Phase 8 build deployed to `/srv/ha-test-config/custom_components/
+  homepot`; store migrated `(1,3)` → `(1,4)` in place with all Phase
+  4–7 records intact; HA logs clean apart from the standing
+  custom-integration warning.
+- **The owner (etany) is now an active HomePot member.** HP Alex has
+  `notify_target = notify.sm_a525f` (the Samsung phone); HP Sam has
+  none. Two ended "Journey test council tax" bills remain as history
+  with their December entries claimed.
+- The reminder sweeps keep running every five minutes but stay silent:
+  every due share is claimed and the test bills are ended.
+- Owner action items (non-blocking): check the phone for the
+  "HomePot — bills due" push (delivery depends on the companion app
+  connection), and set their own reminder target in Settings → Your
+  profile — profile updates are caller-only by design.
+
+## Next: phase 9 — Hardening and release (plan §8)
+
+The feature set is complete. Phase 9 adds the "erase all data" admin
+command with typed confirmation (plan §7), rewrites the README, does
+the accessibility and performance pass, verifies a Marketplace upgrade
+("Install another version"), bumps to `v1.0.0` with a CHANGELOG and
+tag, and runs the definition of done. `/tmp/opencode/
+hp_phase8_journey.py` is the harness to extend for the upgrade test.
