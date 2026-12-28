@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0-beta.1] - 2026-12-28
+
 ### Added
 
 - Phase 0 skeleton: integration package (`homepot`) with config flow and

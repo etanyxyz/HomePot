@@ -85,7 +85,8 @@ def test_brand_icons_are_png() -> None:
 
 
 def test_versions_are_consistent() -> None:
-    """manifest, package.json and pyproject all say 0.1.0 in phase 0."""
+    """manifest and package.json carry the same version (release.yml pins the tag)."""
     manifest = _load_json(COMPONENT / "manifest.json")
     package = _load_json(ROOT / "frontend" / "package.json")
-    assert manifest["version"] == package["version"] == "0.1.0"
+    assert manifest["version"] == package["version"]
+    assert manifest["version"] != ""
