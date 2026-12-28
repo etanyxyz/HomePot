@@ -406,3 +406,116 @@ The owner chose "run ha-mcp on the sandbox"; everything below follows from that 
 - Journey data accumulated in the store under run-tagged "Playwright …"
   names (paid bills cannot be deleted by design); intended demo data.
 - HA logs clean.
+
+## Phase 6 — Goals: backend and UI (done 2026-12-28)
+
+### What was built
+
+- **Store v3** (`store.py`): `GoalRecord` + `ContributionRecord`
+  collections, `STORE_MINOR_VERSION = 3`, migration accepts `(1,1)` and
+  `(1,2)` (additive fill-in). **Fix found during deploy**: HA's `Store`
+  only runs migrations through an overridden `_async_migrate_func` —
+  the module-level `async_migrate` was never wired in, so a `(1,2)`
+  file got the new envelope stamp while keeping the *old* data (the
+  in-memory `_ensure_schema` safety net masked it). Added
+  `_HomePotStore(Store[StoreData])` delegating to `async_migrate`, and
+  the migration tests now assert the *persisted* envelope, not just
+  `runtime.data`. Sandbox store rewound to `(1,2)` and re-migrated in
+  place to prove the real path: envelope `(1,3)`, Phase 4/5 records
+  intact, `goals`/`contributions` empty.
+- **Domain** (`domain/goals.py`): added `total_saved_pence`
+  (sums contributions, negatives withdraw); Phase 2 projection maths
+  (`months_until`, `suggest_monthly`) unchanged.
+- **Services** (`services/goals.py`): `list_goals` (joint + own
+  personal, sorted `(archived, name)`), `visible_goal` (the privacy
+  gate — another member's personal goal raises `KeyError` →
+  `not_found`), `saved_for`, `create_goal` (personal goals force
+  owner-only equal split), `update_goal` (revision conflict),
+  `archive_goal`, `delete_goal` (cascades contributions),
+  `add_contribution`, `delete_contribution` (`NotYoursError` →
+  `forbidden`), `erase_member_goals`. `erase_member` now also erases
+  the member's personal goals + their contributions; contributions to
+  *joint* goals stay as household history (mirrors bill history).
+- **API** (`api/goals.py`): 7 commands — `goals/list` (views +
+  `saved`/`suggested_monthly`/`overdue`/`suggested_shares` per goal,
+  plus all visible contributions), `goals/create`, `goals/update`,
+  `goals/archive`, `goals/delete`, `goals/contributions/add`,
+  `goals/contributions/delete`; every mutation fires
+  `EVENT_CHANGED {"area": "goals"}`. Joint `amount`-method splits
+  require `planned_monthly` and values summing to it; percent totals
+  10000 bps; participants must be active members.
+- **UI** (`frontend/src`): `types.ts` Goal/Contribution; `api.ts`
+  seven goal methods; `store.ts` goals + contributions state,
+  `refresh("goals")` (roster included — share labels need names);
+  `goals.ts` pure helpers (projection mirror, `goalSplitProblem`);
+  new `screens/goals.ts` — goal cards (type badge as words, progress
+  bar + `role="img"` aria-label, suggested monthly / Overdue / Target
+  reached, planned monthly, per-member share chips), Add money dialog
+  with a Withdraw toggle sending a negative amount, contribution
+  history with delete-own-only, editor reusing `hp-split-editor`
+  (joint only; type never offered as changeable), archive/restore/
+  delete with confirms, empty/error states. Placeholder is now
+  overview-only.
+
+### Decisions and deviations recorded this session
+
+- **Wire field `goal_type`**: the probatio schema's own `"type"` key
+  is the command name, so `goals/create` carries the goal's type as
+  `goal_type`; the stored record and response views keep the plan's
+  `type`.
+- **Goal type is immutable** after creation (flipping personal→joint
+  would publish its history household-wide); recorded in the
+  `goals_update` docstring and enforced by the UI (no type control
+  when editing).
+- **Personal goals force owner-only equal split** at create; split
+  updates are silently dropped for them (the service owns the rule).
+- **Privacy against admins** (plan §1 rule 1): `visible_goal` is the
+  single gate — an invisible id returns `not_found`, never
+  `forbidden`, so probing is indistinguishable from a goal that never
+  existed. Proven by test at API level (incl. an activated HA admin)
+  and through the real UI (journey).
+- **Joint `amount` splits total `planned_monthly`**, not the target:
+  the suggestion moves as money comes in, so it cannot be a static
+  total. Client mirror in `goalSplitProblem`.
+- **`suggested_shares`** (joint goals, suggestion > 0): `amount`
+  values pass through as shares; equal/percent/income divide the
+  suggestion with the same consent-filtered incomes bills use.
+- **Contributions**: non-zero int, negative withdraws (no saved-floor
+  invented — over-withdrawn goes negative and the suggestion maths
+  clamps); only the contributor deletes their own; contributions to
+  archived goals are allowed (no invented rule).
+- **My-money "left over" deferral**: subtracting own planned goal
+  contributions (plan §4 formula) lands with the summary/visuals
+  phase; `domain/summary.py` already exists unused by the UI.
+
+### Test results (this session)
+
+- Pytest: **155 passed** (127 from Phase 5 + 9 goals service unit
+  tests + 19 goals API integration tests + store v3 updates), domain
+  branch coverage still **100%**. ruff + mypy strict clean.
+- Vitest: **73 passed** across 7 files (46 from Phase 5 + 17 goal
+  helper tests incl. the plan's £1,000→£100 case + 10 goals-screen
+  component tests: withdrawal sends negative pence, delete-own-only,
+  joint-only split editor, nameless-goal block). ESLint, Prettier,
+  tsc strict: clean. Bundle 140,913 B (30,460 gzipped).
+- Sandbox browser journey (real Chromium, real HA, real WebSocket):
+  **32/32 checks** — phone journey (personal goal projection £100→£75
+  →£80 as money moves, withdrawal, history, joint goal with £60/£60
+  equal shares, archive/restore), Sam's desktop pass (**the exit
+  test**: joint goal visible, Alex's personal goal invisible — no
+  card, no trace of its name anywhere; Sam contributes, sees Alex's
+  joint contribution, can delete only his own), 4-size sweep of Goals
+  + Overview, zero console/page errors. Detail in `docs/TESTING.md`.
+  Journey script: `/tmp/opencode/hp_phase6_journey.py` (never
+  committed).
+- Exit test (plan phase 6): personal goals invisible to others,
+  proven by test — **passed** (API test with an activated admin +
+  journey through the UI).
+
+### Sandbox state after this session
+
+- Phase 6 build deployed to `/srv/ha-test-config/custom_components/homepot`
+  (sudo tar, chown 1000:1000), container restarted; store migrated
+  `(1,2)` → `(1,3)` in place with all Phase 4/5 data intact.
+- Journey data accumulated under run-tagged "Playwright …" goal names.
+- HA logs clean (only the standing custom-integration warning).

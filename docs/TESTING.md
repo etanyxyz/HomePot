@@ -296,3 +296,92 @@ desktop sizes — **passed**.
 4. Journey-script bug (not app): Chromium `innerText` does not cross
    shadow boundaries — screen-level text assertions had to move to
    shadow-piercing locators.
+
+## Phase 6 — Goals (2026-12-28)
+
+### Automated (sandbox venv, HA 2026.12.2 test harness)
+
+- **Pytest: 155 passed** (Phase 5: 127; +9 goals service unit tests,
+  +19 goals API integration tests, store tests updated for v3).
+  `coverage run -m pytest`; domain branch coverage **100%** across
+  all eight domain modules. ruff check + format and mypy strict: clean.
+- New unit tests (`tests/unit/test_services.py`, `test_domain_goals.py`):
+  visibility (joint + own personal only), `visible_goal` KeyError for
+  another member's personal goal, saved sums with negatives, personal
+  split forced owner-only, revision conflict, archive keeps history,
+  delete cascades contributions, delete-contribution ownership, erase
+  drops personal goals but keeps joint history, `total_saved_pence`.
+- New integration tests (`tests/integration/test_goals_api.py`, frozen
+  clock 2027-03-15): **the exit test** — Alex's personal goal absent
+  from Sam's list *and* from an HA admin activated as a member, with
+  update/archive/delete/contribute-by-id all `not_found`; joint goal
+  visible + contributable to all; £1,000/2027-12 → £100.00 suggested;
+  overdue and reached goals; withdrawal lowers saved; validation
+  matrix (bad type, target ≤ 0, bad date, joint without split, percent
+  totals, amount without/mismatched planned, negative plan); personal
+  split fixed to owner; conflict on stale revision; amount-split shares
+  pass through; income-split shares follow consent (5556/4444);
+  archive → restore → delete cascade; joint manageable by any member;
+  contribution delete own/forbidden/not_found; zero amount rejected;
+  guest `not_member`; turned-off `forbidden`; erase removes personal
+  goals.
+- Store v3: fresh install, current-version load, `(1,1)`→v3 and
+  `(1,2)`→v3 migrations — now asserting the **persisted envelope**
+  (this caught the `_async_migrate_func` wiring bug: HA's `Store`
+  silently kept old data under a new version stamp without an
+  override).
+
+### Frontend (VM node:26-alpine container)
+
+- **Vitest: 73 passed** across 7 files. New: `test/goals.test.ts`
+  (17 — projection mirror incl. the plan's £1,000→£100 case, overdue,
+  reached, clamping, month helpers, `goalSplitProblem` matrix) and
+  `test/goals-screen.test.ts` (10 — cards/badges/progress, overdue +
+  reached, archived section, add-money dialog, **withdrawal sends
+  −2500 pence**, delete-own-only with other's contribution visible,
+  joint-only split editor, nameless-goal block, no type change when
+  editing).
+- ESLint, Prettier, `tsc --noEmit` strict: clean.
+- Build: `dist/homepot-panel.js` **140,913 B** (30,460 gzipped),
+  copied to `custom_components/homepot/www/` (CI www-build-diff
+  requires bundle == fresh build).
+
+### Sandbox browser journey (real Chromium, real HA, real WebSocket)
+
+`arr-playwright:latest` against `http://127.0.0.1:8123`; Alex (phone
+390×844) and Sam (desktop 1440×900) contexts; run-tagged names.
+**32/32 PASS, first run:**
+
+- Phone journey, Alex (16): Goals screen; personal goal "Playwright
+  Trip" £1,000 target nine months out → **Suggested £100.00/month**
+  (the plan's projection, live); +£250 → £75.00/month suggestion;
+  withdraw £50 → £200.00 saved, £80.00/month; history shows both
+  contributions with delete on each (own); joint goal "Playwright Car"
+  £1,200 equal over both → £120.00/month, share chips £60.00 ×2; +£50
+  → £115.00/month; archive flags the card, restore clears it.
+- Sam journey, desktop — **the exit test through the UI** (7): joint
+  goal visible; **Alex's personal goal invisible** — zero cards and
+  `get_by_text` finds no trace of its name anywhere on the screen;
+  Sam adds £100 → £150.00 saved, £105.00/month; joint history shows
+  Alex's contribution (shared) but only Sam's own is deletable.
+- Responsive sweep (8): Goals + Overview at 360×740, 390×844,
+  768×1024, 1440×900 — no sideways scrolling.
+- Zero console/page errors across both contexts.
+
+Exit test (plan phase 6): personal goals invisible to others, proven
+by test — **passed** at both levels (API test incl. an activated HA
+admin; browser journey).
+
+### What the deploy caught (fixed before commit)
+
+1. **Store migration never ran**: HA's `Store.async_load` only calls
+   an overridden `_async_migrate_func`; the base raises
+   `NotImplementedError` and HA *keeps the old data* under the new
+   version stamp when major versions match. The `(1,2)`→`(1,3)`
+   migration stamped the envelope but left `goals`/`contributions`
+   out of the file — masked in tests by the in-memory `_ensure_schema`
+   safety net. Fixed with `_HomePotStore(Store[StoreData])` delegating
+   to `async_migrate`; migration tests now assert the persisted
+   envelope; the sandbox store was rewound to `(1,2)` and re-migrated
+   in place to prove the real path (members/bills/incomes/entries
+   intact).

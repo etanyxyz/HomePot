@@ -73,6 +73,8 @@ async def test_fresh_install_creates_initial_data(
         "incomes": {},
         "bills": {},
         "entries": {},
+        "goals": {},
+        "contributions": {},
         "settings": {"publish_sensors": False},
     }
     assert runtime.data == expected
@@ -92,6 +94,8 @@ async def test_existing_data_at_current_version_loads(
         "incomes": {},
         "bills": {},
         "entries": {},
+        "goals": {},
+        "contributions": {},
         "settings": {"publish_sensors": True},
     }
     hass_storage[STORE_KEY] = _envelope(stored)
@@ -101,10 +105,10 @@ async def test_existing_data_at_current_version_loads(
     assert runtime.data == stored
 
 
-async def test_minor_v1_store_migrates_to_v2(
+async def test_minor_v1_store_migrates_to_current(
     hass: HomeAssistant, hass_storage: dict[str, Any]
 ) -> None:
-    """A (1,1) store migrates to (1,2): the phase-4 collections are added
+    """A (1,1) store migrates forward: every later collection is added
     and existing data is untouched (plan §3 migration function)."""
     stored: dict[str, Any] = {"members": {}, "settings": {"publish_sensors": True}}
     hass_storage[STORE_KEY] = _envelope(stored, minor=1)
@@ -116,6 +120,43 @@ async def test_minor_v1_store_migrates_to_v2(
     assert runtime.data["incomes"] == {}
     assert runtime.data["bills"] == {}
     assert runtime.data["entries"] == {}
+    assert runtime.data["goals"] == {}
+    assert runtime.data["contributions"] == {}
+    # The migration must persist, not just patch the in-memory copy:
+    # a file stamped with a schema it lacks is the bug this guards.
+    envelope = hass_storage[STORE_KEY]
+    assert envelope["minor_version"] == STORE_MINOR_VERSION
+    assert "goals" in envelope["data"]
+    assert "contributions" in envelope["data"]
+
+
+async def test_minor_v2_store_migrates_to_v3(
+    hass: HomeAssistant, hass_storage: dict[str, Any]
+) -> None:
+    """A (1,2) store — the phase-4 schema — gains goals and
+    contributions in place, keeping every existing record (phase 6)."""
+    stored: dict[str, Any] = {
+        "members": {"m1": {"id": "m1", "active": True}},
+        "incomes": {},
+        "bills": {},
+        "entries": {},
+        "settings": {"publish_sensors": False},
+    }
+    hass_storage[STORE_KEY] = _envelope(stored, minor=2)
+
+    runtime = await async_setup_data(hass)
+
+    assert runtime.data["members"] == {"m1": {"id": "m1", "active": True}}
+    assert runtime.data["goals"] == {}
+    assert runtime.data["contributions"] == {}
+    # Persisted, not just in memory (regression: HA's Store only runs
+    # migrations through an overridden _async_migrate_func).
+    envelope = hass_storage[STORE_KEY]
+    assert envelope["version"] == STORE_VERSION
+    assert envelope["minor_version"] == STORE_MINOR_VERSION
+    assert envelope["data"]["members"] == {"m1": {"id": "m1", "active": True}}
+    assert envelope["data"]["goals"] == {}
+    assert envelope["data"]["contributions"] == {}
 
 
 async def test_unmigratable_version_raises_files_issue_and_keeps_data(

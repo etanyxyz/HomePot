@@ -21,11 +21,13 @@ from homeassistant.util import dt as dt_util
 
 from ..const import DOMAIN
 from ..domain.models import FREQUENCY_NAMES
-from ..services import ConflictError, PaidError
+from ..services import ConflictError, NotYoursError, PaidError
 from ..services.members import member_by_ha_user
 from ..store import (
     BillRecord,
+    ContributionRecord,
     EntryRecord,
+    GoalRecord,
     HomePotRuntime,
     IncomeRecord,
     MemberRecord,
@@ -95,6 +97,8 @@ def service_errors() -> Iterator[None]:
         raise ApiError(NOT_FOUND, "No such record") from err
     except ConflictError as err:
         raise ApiError(CONFLICT, "The record changed; reload and try again") from err
+    except NotYoursError as err:
+        raise ApiError(FORBIDDEN, "Only the contributor can delete that") from err
     except PaidError as err:
         raise ApiError(
             INVALID, "A share was paid on this bill; end it instead of deleting"
@@ -193,6 +197,40 @@ def member_view(member: MemberRecord) -> dict[str, Any]:
         "notify_target": member["notify_target"],
         "remind_days_before": member["remind_days_before"],
         "remind_time": member["remind_time"],
+    }
+
+
+def goal_view(goal: GoalRecord) -> dict[str, Any]:
+    """Allow-listed view of a goal record's own fields (plan §3).
+
+    The projection figures (``saved``, ``suggested_monthly``,
+    ``overdue``, ``suggested_shares``) are computed per caller in
+    ``api/goals.py`` and merged on top — they depend on the clock and,
+    for income splits, on consent-filtered incomes.
+    """
+    return {
+        "id": goal["id"],
+        "type": goal["type"],
+        "owner_id": goal["owner_id"],
+        "name": goal["name"],
+        "target": goal["target"],
+        "target_date": goal["target_date"],
+        "planned_monthly": goal["planned_monthly"],
+        "split": goal["split"],
+        "archived": goal["archived"],
+        "revision": goal["revision"],
+    }
+
+
+def contribution_view(contribution: ContributionRecord) -> dict[str, Any]:
+    """Allow-listed view of a contribution record."""
+    return {
+        "id": contribution["id"],
+        "goal_id": contribution["goal_id"],
+        "member_id": contribution["member_id"],
+        "amount": contribution["amount"],
+        "date": contribution["date"],
+        "note": contribution["note"],
     }
 
 

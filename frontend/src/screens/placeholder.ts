@@ -1,12 +1,12 @@
 /**
- * Placeholder screens for phases that have not landed yet: the
- * Overview pot arrives in phase 7, Goals in phase 6 (plan §8). The
- * shell and routing are complete in phase 5; these screens keep every
- * route reachable in the meantime.
+ * Placeholder screen for phases that have not landed yet: the Overview
+ * pot arrives in phase 7 (plan §8). Goals landed in phase 6 and have
+ * their own screen; the shell and routing are complete, so every route
+ * stays reachable in the meantime.
  */
 
 import { LitElement, css, html, type TemplateResult } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { customElement } from "lit/decorators.js";
 
 @customElement("screen-placeholder")
 export class ScreenPlaceholder extends LitElement {
@@ -32,15 +32,10 @@ export class ScreenPlaceholder extends LitElement {
     }
   `;
 
-  @property()
-  screen: "overview" | "goals" = "overview";
-
   override render(): TemplateResult {
-    const title = this.screen === "goals" ? "Goals" : "Overview";
-    const when = this.screen === "goals" ? "phase 6" : "phase 7";
     return html`
-      <h2>${title}</h2>
-      <p>This screen arrives in ${when}. Bills and My money are ready now.</p>
+      <h2>Overview</h2>
+      <p>The overview pot arrives in phase 7. Bills, Goals and My money are ready now.</p>
     `;
   }
 }

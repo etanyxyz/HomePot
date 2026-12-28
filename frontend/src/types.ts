@@ -106,6 +106,44 @@ export interface Candidate {
   name: string;
 }
 
+/** A savings goal with its projection figures (plan §3, §4). */
+export interface Goal {
+  id: string;
+  /** Fixed at creation: a personal goal is private to its owner. */
+  type: "personal" | "joint";
+  owner_id: string;
+  name: string;
+  /** Target amount in pence. */
+  target: number;
+  /** First day of the target month (ISO). */
+  target_date: string;
+  planned_monthly: number | null;
+  split: Split;
+  archived: boolean;
+  revision: number;
+  /** Sum of contributions so far, in pence. */
+  saved: number;
+  /** Suggested monthly contribution to reach the target (pence). */
+  suggested_monthly: number;
+  overdue: boolean;
+  /**
+   * Each participant's slice of ``suggested_monthly`` under the split
+   * method (joint goals only; null otherwise or when there is no
+   * suggestion left to divide).
+   */
+  suggested_shares: Record<string, number> | null;
+}
+
+/** One money movement on a goal; negative amount = withdrawal. */
+export interface Contribution {
+  id: string;
+  goal_id: string;
+  member_id: string;
+  amount: number;
+  date: string;
+  note: string;
+}
+
 /** The error codes the API uses (plan §3). */
 export type ApiErrorCode =
   | "not_loaded"

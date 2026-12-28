@@ -4,7 +4,20 @@ from __future__ import annotations
 
 from datetime import date
 
-from custom_components.homepot.domain.goals import months_until, suggest_monthly
+from custom_components.homepot.domain.goals import (
+    months_until,
+    suggest_monthly,
+    total_saved_pence,
+)
+
+
+def test_total_saved_sums_contributions() -> None:
+    """saved = sum(contributions), withdrawals included as negatives."""
+    assert total_saved_pence([50000, 25000]) == 75000
+    assert total_saved_pence([50000, -10000]) == 40000
+    assert total_saved_pence([]) == 0
+    # Over-withdrawn can go negative; the suggestion maths clamps itself.
+    assert total_saved_pence([1000, -5000]) == -4000
 
 
 def test_months_until_includes_the_target_month() -> None:

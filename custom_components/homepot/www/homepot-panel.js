@@ -253,34 +253,34 @@ var g = class extends HTMLElement {
 };
 g.elementStyles = [], g.shadowRootOptions = { mode: "open" }, g[p("elementProperties")] = /* @__PURE__ */ new Map(), g[p("finalized")] = /* @__PURE__ */ new Map(), ae?.({ ReactiveElement: g }), (f.reactiveElementVersions ??= []).push("2.1.2");
 // node_modules/lit-html/lit-html.js
-var _ = globalThis, se = (e) => e, v = _.trustedTypes, ce = v ? v.createPolicy("lit-html", { createHTML: (e) => e }) : void 0, le = "$lit$", y = `lit$${Math.random().toFixed(9).slice(2)}$`, ue = "?" + y, de = `<${ue}>`, b = document, x = () => b.createComment(""), S = (e) => e === null || typeof e != "object" && typeof e != "function", fe = Array.isArray, pe = (e) => fe(e) || typeof e?.[Symbol.iterator] == "function", me = "[ 	\n\f\r]", C = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, he = /-->/g, ge = />/g, w = RegExp(`>|${me}(?:([^\\s"'>=/]+)(${me}*=${me}*(?:[^ \t\n\f\r"'\`<>=]|("|')|))|$)`, "g"), _e = /'/g, ve = /"/g, ye = /^(?:script|style|textarea|title)$/i, T = ((e) => (t, ...n) => ({
+var _ = globalThis, se = (e) => e, v = _.trustedTypes, ce = v ? v.createPolicy("lit-html", { createHTML: (e) => e }) : void 0, le = "$lit$", y = `lit$${Math.random().toFixed(9).slice(2)}$`, ue = "?" + y, de = `<${ue}>`, b = document, x = () => b.createComment(""), S = (e) => e === null || typeof e != "object" && typeof e != "function", fe = Array.isArray, pe = (e) => fe(e) || typeof e?.[Symbol.iterator] == "function", C = "[ 	\n\f\r]", w = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, me = /-->/g, he = />/g, T = RegExp(`>|${C}(?:([^\\s"'>=/]+)(${C}*=${C}*(?:[^ \t\n\f\r"'\`<>=]|("|')|))|$)`, "g"), ge = /'/g, _e = /"/g, ve = /^(?:script|style|textarea|title)$/i, E = ((e) => (t, ...n) => ({
 	_$litType$: e,
 	strings: t,
 	values: n
-}))(1), E = Symbol.for("lit-noChange"), D = Symbol.for("lit-nothing"), be = /* @__PURE__ */ new WeakMap(), O = b.createTreeWalker(b, 129);
-function xe(e, t) {
+}))(1), D = Symbol.for("lit-noChange"), O = Symbol.for("lit-nothing"), ye = /* @__PURE__ */ new WeakMap(), k = b.createTreeWalker(b, 129);
+function be(e, t) {
 	if (!fe(e) || !e.hasOwnProperty("raw")) throw Error("invalid template strings array");
 	return ce === void 0 ? t : ce.createHTML(t);
 }
-var Se = (e, t) => {
-	let n = e.length - 1, r = [], i, a = t === 2 ? "<svg>" : t === 3 ? "<math>" : "", o = C;
+var xe = (e, t) => {
+	let n = e.length - 1, r = [], i, a = t === 2 ? "<svg>" : t === 3 ? "<math>" : "", o = w;
 	for (let t = 0; t < n; t++) {
 		let n = e[t], s, c, l = -1, u = 0;
-		for (; u < n.length && (o.lastIndex = u, c = o.exec(n), c !== null);) u = o.lastIndex, o === C ? c[1] === "!--" ? o = he : c[1] === void 0 ? c[2] === void 0 ? c[3] !== void 0 && (o = w) : (ye.test(c[2]) && (i = RegExp("</" + c[2], "g")), o = w) : o = ge : o === w ? c[0] === ">" ? (o = i ?? C, l = -1) : c[1] === void 0 ? l = -2 : (l = o.lastIndex - c[2].length, s = c[1], o = c[3] === void 0 ? w : c[3] === "\"" ? ve : _e) : o === ve || o === _e ? o = w : o === he || o === ge ? o = C : (o = w, i = void 0);
-		let d = o === w && e[t + 1].startsWith("/>") ? " " : "";
-		a += o === C ? n + de : l >= 0 ? (r.push(s), n.slice(0, l) + le + n.slice(l) + y + d) : n + y + (l === -2 ? t : d);
+		for (; u < n.length && (o.lastIndex = u, c = o.exec(n), c !== null);) u = o.lastIndex, o === w ? c[1] === "!--" ? o = me : c[1] === void 0 ? c[2] === void 0 ? c[3] !== void 0 && (o = T) : (ve.test(c[2]) && (i = RegExp("</" + c[2], "g")), o = T) : o = he : o === T ? c[0] === ">" ? (o = i ?? w, l = -1) : c[1] === void 0 ? l = -2 : (l = o.lastIndex - c[2].length, s = c[1], o = c[3] === void 0 ? T : c[3] === "\"" ? _e : ge) : o === _e || o === ge ? o = T : o === me || o === he ? o = w : (o = T, i = void 0);
+		let d = o === T && e[t + 1].startsWith("/>") ? " " : "";
+		a += o === w ? n + de : l >= 0 ? (r.push(s), n.slice(0, l) + le + n.slice(l) + y + d) : n + y + (l === -2 ? t : d);
 	}
-	return [xe(e, a + (e[n] || "<?>") + (t === 2 ? "</svg>" : t === 3 ? "</math>" : "")), r];
-}, k = class e {
+	return [be(e, a + (e[n] || "<?>") + (t === 2 ? "</svg>" : t === 3 ? "</math>" : "")), r];
+}, A = class e {
 	constructor({ strings: t, _$litType$: n }, r) {
 		let i;
 		this.parts = [];
-		let a = 0, o = 0, s = t.length - 1, c = this.parts, [l, u] = Se(t, n);
-		if (this.el = e.createElement(l, r), O.currentNode = this.el.content, n === 2 || n === 3) {
+		let a = 0, o = 0, s = t.length - 1, c = this.parts, [l, u] = xe(t, n);
+		if (this.el = e.createElement(l, r), k.currentNode = this.el.content, n === 2 || n === 3) {
 			let e = this.el.content.firstChild;
 			e.replaceWith(...e.childNodes);
 		}
-		for (; (i = O.nextNode()) !== null && c.length < s;) {
+		for (; (i = k.nextNode()) !== null && c.length < s;) {
 			if (i.nodeType === 1) {
 				if (i.hasAttributes()) for (let e of i.getAttributeNames()) if (e.endsWith(le)) {
 					let t = u[o++], n = i.getAttribute(e).split(y), r = /([.?@])?(.*)/.exec(t);
@@ -289,17 +289,17 @@ var Se = (e, t) => {
 						index: a,
 						name: r[2],
 						strings: n,
-						ctor: r[1] === "." ? we : r[1] === "?" ? Te : r[1] === "@" ? Ee : M
+						ctor: r[1] === "." ? Ce : r[1] === "?" ? we : r[1] === "@" ? Te : N
 					}), i.removeAttribute(e);
 				} else e.startsWith(y) && (c.push({
 					type: 6,
 					index: a
 				}), i.removeAttribute(e));
-				if (ye.test(i.tagName)) {
+				if (ve.test(i.tagName)) {
 					let e = i.textContent.split(y), t = e.length - 1;
 					if (t > 0) {
 						i.textContent = v ? v.emptyScript : "";
-						for (let n = 0; n < t; n++) i.append(e[n], x()), O.nextNode(), c.push({
+						for (let n = 0; n < t; n++) i.append(e[n], x()), k.nextNode(), c.push({
 							type: 2,
 							index: ++a
 						});
@@ -327,12 +327,12 @@ var Se = (e, t) => {
 		return n.innerHTML = e, n;
 	}
 };
-function A(e, t, n = e, r) {
-	if (t === E) return t;
+function j(e, t, n = e, r) {
+	if (t === D) return t;
 	let i = r === void 0 ? n._$Cl : n._$Co?.[r], a = S(t) ? void 0 : t._$litDirective$;
-	return i?.constructor !== a && (i?._$AO?.(!1), a === void 0 ? i = void 0 : (i = new a(e), i._$AT(e, n, r)), r === void 0 ? n._$Cl = i : (n._$Co ??= [])[r] = i), i !== void 0 && (t = A(e, i._$AS(e, t.values), i, r)), t;
+	return i?.constructor !== a && (i?._$AO?.(!1), a === void 0 ? i = void 0 : (i = new a(e), i._$AT(e, n, r)), r === void 0 ? n._$Cl = i : (n._$Co ??= [])[r] = i), i !== void 0 && (t = j(e, i._$AS(e, t.values), i, r)), t;
 }
-var Ce = class {
+var Se = class {
 	constructor(e, t) {
 		this._$AV = [], this._$AN = void 0, this._$AD = e, this._$AM = t;
 	}
@@ -344,27 +344,27 @@ var Ce = class {
 	}
 	u(e) {
 		let { el: { content: t }, parts: n } = this._$AD, r = (e?.creationScope ?? b).importNode(t, !0);
-		O.currentNode = r;
-		let i = O.nextNode(), a = 0, o = 0, s = n[0];
+		k.currentNode = r;
+		let i = k.nextNode(), a = 0, o = 0, s = n[0];
 		for (; s !== void 0;) {
 			if (a === s.index) {
 				let t;
-				s.type === 2 ? t = new j(i, i.nextSibling, this, e) : s.type === 1 ? t = new s.ctor(i, s.name, s.strings, this, e) : s.type === 6 && (t = new De(i, this, e)), this._$AV.push(t), s = n[++o];
+				s.type === 2 ? t = new M(i, i.nextSibling, this, e) : s.type === 1 ? t = new s.ctor(i, s.name, s.strings, this, e) : s.type === 6 && (t = new Ee(i, this, e)), this._$AV.push(t), s = n[++o];
 			}
-			a !== s?.index && (i = O.nextNode(), a++);
+			a !== s?.index && (i = k.nextNode(), a++);
 		}
-		return O.currentNode = b, r;
+		return k.currentNode = b, r;
 	}
 	p(e) {
 		let t = 0;
 		for (let n of this._$AV) n !== void 0 && (n.strings === void 0 ? n._$AI(e[t]) : (n._$AI(e, n, t), t += n.strings.length - 2)), t++;
 	}
-}, j = class e {
+}, M = class e {
 	get _$AU() {
 		return this._$AM?._$AU ?? this._$Cv;
 	}
 	constructor(e, t, n, r) {
-		this.type = 2, this._$AH = D, this._$AN = void 0, this._$AA = e, this._$AB = t, this._$AM = n, this.options = r, this._$Cv = r?.isConnected ?? !0;
+		this.type = 2, this._$AH = O, this._$AN = void 0, this._$AA = e, this._$AB = t, this._$AM = n, this.options = r, this._$Cv = r?.isConnected ?? !0;
 	}
 	get parentNode() {
 		let e = this._$AA.parentNode, t = this._$AM;
@@ -377,7 +377,7 @@ var Ce = class {
 		return this._$AB;
 	}
 	_$AI(e, t = this) {
-		e = A(this, e, t), S(e) ? e === D || e == null || e === "" ? (this._$AH !== D && this._$AR(), this._$AH = D) : e !== this._$AH && e !== E && this._(e) : e._$litType$ === void 0 ? e.nodeType === void 0 ? pe(e) ? this.k(e) : this._(e) : this.T(e) : this.$(e);
+		e = j(this, e, t), S(e) ? e === O || e == null || e === "" ? (this._$AH !== O && this._$AR(), this._$AH = O) : e !== this._$AH && e !== D && this._(e) : e._$litType$ === void 0 ? e.nodeType === void 0 ? pe(e) ? this.k(e) : this._(e) : this.T(e) : this.$(e);
 	}
 	O(e) {
 		return this._$AA.parentNode.insertBefore(e, this._$AB);
@@ -386,19 +386,19 @@ var Ce = class {
 		this._$AH !== e && (this._$AR(), this._$AH = this.O(e));
 	}
 	_(e) {
-		this._$AH !== D && S(this._$AH) ? this._$AA.nextSibling.data = e : this.T(b.createTextNode(e)), this._$AH = e;
+		this._$AH !== O && S(this._$AH) ? this._$AA.nextSibling.data = e : this.T(b.createTextNode(e)), this._$AH = e;
 	}
 	$(e) {
-		let { values: t, _$litType$: n } = e, r = typeof n == "number" ? this._$AC(e) : (n.el === void 0 && (n.el = k.createElement(xe(n.h, n.h[0]), this.options)), n);
+		let { values: t, _$litType$: n } = e, r = typeof n == "number" ? this._$AC(e) : (n.el === void 0 && (n.el = A.createElement(be(n.h, n.h[0]), this.options)), n);
 		if (this._$AH?._$AD === r) this._$AH.p(t);
 		else {
-			let e = new Ce(r, this), n = e.u(this.options);
+			let e = new Se(r, this), n = e.u(this.options);
 			e.p(t), this.T(n), this._$AH = e;
 		}
 	}
 	_$AC(e) {
-		let t = be.get(e.strings);
-		return t === void 0 && be.set(e.strings, t = new k(e)), t;
+		let t = ye.get(e.strings);
+		return t === void 0 && ye.set(e.strings, t = new A(e)), t;
 	}
 	k(t) {
 		fe(this._$AH) || (this._$AH = [], this._$AR());
@@ -415,7 +415,7 @@ var Ce = class {
 	setConnected(e) {
 		this._$AM === void 0 && (this._$Cv = e, this._$AP?.(e));
 	}
-}, M = class {
+}, N = class {
 	get tagName() {
 		return this.element.tagName;
 	}
@@ -423,47 +423,47 @@ var Ce = class {
 		return this._$AM._$AU;
 	}
 	constructor(e, t, n, r, i) {
-		this.type = 1, this._$AH = D, this._$AN = void 0, this.element = e, this.name = t, this._$AM = r, this.options = i, n.length > 2 || n[0] !== "" || n[1] !== "" ? (this._$AH = Array(n.length - 1).fill(/* @__PURE__ */ new String()), this.strings = n) : this._$AH = D;
+		this.type = 1, this._$AH = O, this._$AN = void 0, this.element = e, this.name = t, this._$AM = r, this.options = i, n.length > 2 || n[0] !== "" || n[1] !== "" ? (this._$AH = Array(n.length - 1).fill(/* @__PURE__ */ new String()), this.strings = n) : this._$AH = O;
 	}
 	_$AI(e, t = this, n, r) {
 		let i = this.strings, a = !1;
-		if (i === void 0) e = A(this, e, t, 0), a = !S(e) || e !== this._$AH && e !== E, a && (this._$AH = e);
+		if (i === void 0) e = j(this, e, t, 0), a = !S(e) || e !== this._$AH && e !== D, a && (this._$AH = e);
 		else {
 			let r = e, o, s;
-			for (e = i[0], o = 0; o < i.length - 1; o++) s = A(this, r[n + o], t, o), s === E && (s = this._$AH[o]), a ||= !S(s) || s !== this._$AH[o], s === D ? e = D : e !== D && (e += (s ?? "") + i[o + 1]), this._$AH[o] = s;
+			for (e = i[0], o = 0; o < i.length - 1; o++) s = j(this, r[n + o], t, o), s === D && (s = this._$AH[o]), a ||= !S(s) || s !== this._$AH[o], s === O ? e = O : e !== O && (e += (s ?? "") + i[o + 1]), this._$AH[o] = s;
 		}
 		a && !r && this.j(e);
 	}
 	j(e) {
-		e === D ? this.element.removeAttribute(this.name) : this.element.setAttribute(this.name, e ?? "");
+		e === O ? this.element.removeAttribute(this.name) : this.element.setAttribute(this.name, e ?? "");
 	}
-}, we = class extends M {
+}, Ce = class extends N {
 	constructor() {
 		super(...arguments), this.type = 3;
 	}
 	j(e) {
-		this.element[this.name] = e === D ? void 0 : e;
+		this.element[this.name] = e === O ? void 0 : e;
 	}
-}, Te = class extends M {
+}, we = class extends N {
 	constructor() {
 		super(...arguments), this.type = 4;
 	}
 	j(e) {
-		this.element.toggleAttribute(this.name, !!e && e !== D);
+		this.element.toggleAttribute(this.name, !!e && e !== O);
 	}
-}, Ee = class extends M {
+}, Te = class extends N {
 	constructor(e, t, n, r, i) {
 		super(e, t, n, r, i), this.type = 5;
 	}
 	_$AI(e, t = this) {
-		if ((e = A(this, e, t, 0) ?? D) === E) return;
-		let n = this._$AH, r = e === D && n !== D || e.capture !== n.capture || e.once !== n.once || e.passive !== n.passive, i = e !== D && (n === D || r);
+		if ((e = j(this, e, t, 0) ?? O) === D) return;
+		let n = this._$AH, r = e === O && n !== O || e.capture !== n.capture || e.once !== n.once || e.passive !== n.passive, i = e !== O && (n === O || r);
 		r && this.element.removeEventListener(this.name, this, n), i && this.element.addEventListener(this.name, this, e), this._$AH = e;
 	}
 	handleEvent(e) {
 		typeof this._$AH == "function" ? this._$AH.call(this.options?.host ?? this.element, e) : this._$AH.handleEvent(e);
 	}
-}, De = class {
+}, Ee = class {
 	constructor(e, t, n) {
 		this.element = e, this.type = 6, this._$AN = void 0, this._$AM = t, this.options = n;
 	}
@@ -471,18 +471,18 @@ var Ce = class {
 		return this._$AM._$AU;
 	}
 	_$AI(e) {
-		A(this, e);
+		j(this, e);
 	}
 };
-(0, _.litHtmlPolyfillSupport)?.(k, j), (_.litHtmlVersions ??= []).push("3.3.3");
-var Oe = (e, t, n) => {
+(0, _.litHtmlPolyfillSupport)?.(A, M), (_.litHtmlVersions ??= []).push("3.3.3");
+var De = (e, t, n) => {
 	let r = n?.renderBefore ?? t, i = r._$litPart$;
 	if (i === void 0) {
 		let e = n?.renderBefore ?? null;
-		r._$litPart$ = i = new j(t.insertBefore(x(), e), e, void 0, n ?? {});
+		r._$litPart$ = i = new M(t.insertBefore(x(), e), e, void 0, n ?? {});
 	}
 	return i._$AI(e), i;
-}, N = globalThis, P = class extends g {
+}, P = globalThis, F = class extends g {
 	constructor() {
 		super(...arguments), this.renderOptions = { host: this }, this._$Do = void 0;
 	}
@@ -492,7 +492,7 @@ var Oe = (e, t, n) => {
 	}
 	update(e) {
 		let t = this.render();
-		this.hasUpdated || (this.renderOptions.isConnected = this.isConnected), super.update(e), this._$Do = Oe(t, this.renderRoot, this.renderOptions);
+		this.hasUpdated || (this.renderOptions.isConnected = this.isConnected), super.update(e), this._$Do = De(t, this.renderRoot, this.renderOptions);
 	}
 	connectedCallback() {
 		super.connectedCallback(), this._$Do?.setConnected(!0);
@@ -501,22 +501,22 @@ var Oe = (e, t, n) => {
 		super.disconnectedCallback(), this._$Do?.setConnected(!1);
 	}
 	render() {
-		return E;
+		return D;
 	}
 };
-P._$litElement$ = !0, P.finalized = !0, N.litElementHydrateSupport?.({ LitElement: P }), (0, N.litElementPolyfillSupport)?.({ LitElement: P }), (N.litElementVersions ??= []).push("4.2.2");
+F._$litElement$ = !0, F.finalized = !0, P.litElementHydrateSupport?.({ LitElement: F }), (0, P.litElementPolyfillSupport)?.({ LitElement: F }), (P.litElementVersions ??= []).push("4.2.2");
 // node_modules/@lit/reactive-element/decorators/custom-element.js
-var F = (e) => (t, n) => {
+var I = (e) => (t, n) => {
 	n === void 0 ? customElements.define(e, t) : n.addInitializer(() => {
 		customElements.define(e, t);
 	});
-}, ke = {
+}, Oe = {
 	attribute: !0,
 	type: String,
 	converter: m,
 	reflect: !1,
 	hasChanged: h
-}, Ae = (e = ke, t, n) => {
+}, ke = (e = Oe, t, n) => {
 	let { kind: r, metadata: i } = n, a = globalThis.litPropertyMetadata.get(i);
 	if (a === void 0 && globalThis.litPropertyMetadata.set(i, a = /* @__PURE__ */ new Map()), r === "setter" && ((e = Object.create(e)).wrapped = !0), a.set(n.name, e), r === "accessor") {
 		let { name: r } = n;
@@ -539,23 +539,23 @@ var F = (e) => (t, n) => {
 	}
 	throw Error("Unsupported decorator location: " + r);
 };
-function I(e) {
-	return (t, n) => typeof n == "object" ? Ae(e, t, n) : ((e, t, n) => {
+function L(e) {
+	return (t, n) => typeof n == "object" ? ke(e, t, n) : ((e, t, n) => {
 		let r = t.hasOwnProperty(n);
 		return t.constructor.createProperty(n, e), r ? Object.getOwnPropertyDescriptor(t, n) : void 0;
 	})(e, t, n);
 }
 // node_modules/@lit/reactive-element/decorators/state.js
-function L(e) {
-	return I({
+function R(e) {
+	return L({
 		...e,
 		state: !0,
 		attribute: !1
 	});
 }
 // src/router.ts
-var R = "/homepot";
-function z(e) {
+var z = "/homepot";
+function Ae(e) {
 	let t = e.split("?")[0] ?? "";
 	(t === "/homepot" || t.startsWith("/homepot/")) && (t = t.slice(8));
 	let n = t.split("/").filter((e) => e !== "");
@@ -589,13 +589,13 @@ function z(e) {
 }
 function B(e, t) {
 	switch (e) {
-		case "overview": return `${R}/`;
-		case "bills": return `${R}/bills`;
-		case "bill-edit": return t ? `${R}/bills/${t}` : `${R}/bills/new`;
-		case "money": return `${R}/money`;
-		case "settings": return `${R}/settings`;
-		case "goals": return `${R}/goals`;
-		case "not-found": return `${R}/`;
+		case "overview": return `${z}/`;
+		case "bills": return `${z}/bills`;
+		case "bill-edit": return t ? `${z}/bills/${t}` : `${z}/bills/new`;
+		case "money": return `${z}/money`;
+		case "settings": return `${z}/settings`;
+		case "goals": return `${z}/goals`;
+		case "not-found": return `${z}/`;
 	}
 }
 function je(e) {
@@ -733,6 +733,36 @@ var Pe = class {
 	skipEntry(e) {
 		return this.call("homepot/entries/skip", { entry_id: e });
 	}
+	goalsList() {
+		return this.call("homepot/goals/list");
+	}
+	goalCreate(e) {
+		return this.call("homepot/goals/create", e);
+	}
+	goalUpdate(e, t, n) {
+		return this.call("homepot/goals/update", {
+			goal_id: e,
+			revision: t,
+			...n
+		});
+	}
+	goalArchive(e) {
+		return this.call("homepot/goals/archive", { goal_id: e });
+	}
+	goalDelete(e) {
+		return this.call("homepot/goals/delete", { goal_id: e });
+	}
+	contributionAdd(e, t, n, r) {
+		return this.call("homepot/goals/contributions/add", {
+			goal_id: e,
+			amount: t,
+			...n === void 0 ? {} : { date: n },
+			...r === void 0 ? {} : { note: r }
+		});
+	}
+	contributionDelete(e) {
+		return this.call("homepot/goals/contributions/delete", { contribution_id: e });
+	}
 };
 // src/store.ts
 function Fe() {
@@ -750,6 +780,8 @@ var Ie = class {
 			bills: [],
 			incomes: [],
 			entries: [],
+			goals: [],
+			contributions: [],
 			month: Fe(),
 			loading: !0,
 			error: null
@@ -790,7 +822,7 @@ var Ie = class {
 		try {
 			let n = await this.api.sessionGet();
 			if (t !== this.loadSeq) return;
-			let r = { session: n }, i = e === "all" || e === "members" || e === "bills", a = e === "all" || e === "bills", o = e === "all" || e === "bills" || e === "entries" || e === "incomes";
+			let r = { session: n }, i = e === "all" || e === "members" || e === "bills" || e === "goals", a = e === "all" || e === "bills", o = e === "all" || e === "bills" || e === "entries" || e === "incomes", s = e === "all" || e === "goals";
 			if (i || a) {
 				let e = await this.api.roster();
 				if (t !== this.loadSeq) return;
@@ -809,6 +841,11 @@ var Ie = class {
 				let e = await this.api.monthGet(this.state.month.year, this.state.month.month);
 				if (t !== this.loadSeq) return;
 				r.entries = e.entries;
+			}
+			if (s) {
+				let e = await this.api.goalsList();
+				if (t !== this.loadSeq) return;
+				r.goals = e.goals, r.contributions = e.contributions;
 			}
 			this.patch({
 				...r,
@@ -840,6 +877,7 @@ var Ie = class {
 			case "bills":
 			case "bill-edit": return this.refresh("bills");
 			case "money": return this.refresh("incomes");
+			case "goals": return this.refresh("goals");
 			case "settings": return this.refresh("members");
 			default: return this.refresh("all");
 		}
@@ -951,7 +989,7 @@ var Ke = [
 	"October",
 	"November",
 	"December"
-], G = class extends P {
+], G = class extends F {
 	constructor(...e) {
 		super(...e), this.ctx = null, this.wide = !1, this.search = "", this.categoryFilter = "", this.memberFilter = "", this.unsubscribe = null, this.cleanupMedia = null;
 	}
@@ -1205,16 +1243,16 @@ var Ke = [
 		}
 	}
 	entryStatus(e) {
-		if (e.skipped) return T`<span class="badge">Skipped</span>`;
-		if (Object.keys(e.shares).every((t) => e.paid[t] !== void 0)) return T`<span class="badge" style="color:var(--success-color,#2a9d8f)">Paid</span>`;
+		if (e.skipped) return E`<span class="badge">Skipped</span>`;
+		if (Object.keys(e.shares).every((t) => e.paid[t] !== void 0)) return E`<span class="badge" style="color:var(--success-color,#2a9d8f)">Paid</span>`;
 		let t = H();
-		return e.due_date < t ? T`<span class="badge overdue">Overdue</span>` : e.due_date <= Le(3) ? T`<span class="badge soon">Due soon</span>` : null;
+		return e.due_date < t ? E`<span class="badge overdue">Overdue</span>` : e.due_date <= Le(3) ? E`<span class="badge soon">Due soon</span>` : null;
 	}
 	renderEntry(e) {
 		let t = this.ctx;
-		if (t === null) return T`<li></li>`;
+		if (t === null) return E`<li></li>`;
 		let n = t.store;
-		return T`
+		return E`
       <li class="card">
         <div class="row">
           <span class="name">
@@ -1233,7 +1271,7 @@ var Ke = [
         <div class="chips">
           ${Object.entries(e.shares).map(([t, r]) => {
 			let i = e.paid[t], a = i !== void 0;
-			return T`
+			return E`
               <button
                 class="chip"
                 aria-pressed=${a ? "true" : "false"}
@@ -1250,7 +1288,7 @@ var Ke = [
             `;
 		})}
         </div>
-        ${e.skipped ? "" : T`<div class="actions">
+        ${e.skipped ? "" : E`<div class="actions">
                 <button @click=${() => void this.skip(e)}>Skip this one</button>
               </div>`}
       </li>
@@ -1258,9 +1296,9 @@ var Ke = [
 	}
 	renderBill(e) {
 		let t = this.ctx;
-		if (t === null) return T`<li></li>`;
+		if (t === null) return E`<li></li>`;
 		let n = e.one_off ? "one-off" : (e.frequency ?? "").replace(/_/g, " ");
-		return T`
+		return E`
       <li class="card">
         <div class="row">
           <span class="name">
@@ -1273,7 +1311,7 @@ var Ke = [
             >
           </span>
           <span class="amount">${U(e.amount)}</span>
-          ${e.needs_review ? T`<span class="badge review">Needs review</span>` : null}
+          ${e.needs_review ? E`<span class="badge review">Needs review</span>` : null}
         </div>
         <div class="meta">
           ${e.category || "uncategorised"} · ${n}
@@ -1284,17 +1322,17 @@ var Ke = [
 	}
 	render() {
 		let e = this.ctx;
-		if (e === null) return T`<p>Loading…</p>`;
+		if (e === null) return E`<p>Loading…</p>`;
 		let { store: t } = e, { state: n } = t, r = n.session;
-		if (r !== null && r.member === null) return T`
+		if (r !== null && r.member === null) return E`
         <div class="empty">
           <p>You are not a HomePot member yet.</p>
           <p>Ask an admin to turn you on in Settings → Members.</p>
         </div>
       `;
-		if (r !== null && r.member !== null && !r.member.active) return T`<div class="empty"><p>HomePot is turned off for you.</p></div>`;
+		if (r !== null && r.member !== null && !r.member.active) return E`<div class="empty"><p>HomePot is turned off for you.</p></div>`;
 		let i = [...new Set(n.bills.map((e) => e.category).filter((e) => e !== ""))].sort(), a = n.entries.filter((e) => this.matchesFilters(e.name, e.category, Object.keys(e.shares))), o = n.bills.filter((e) => this.matchesFilters(e.name, e.category, e.split.participants)), { year: s, month: c } = n.month;
-		return T`
+		return E`
       <div class="toolbar">
         <input
           type="search"
@@ -1313,7 +1351,7 @@ var Ke = [
 		}}
         >
           <option value="">All categories</option>
-          ${i.map((e) => T`<option value=${e}>${e}</option>`)}
+          ${i.map((e) => E`<option value=${e}>${e}</option>`)}
         </select>
         <select
           aria-label="Filter by member"
@@ -1323,7 +1361,7 @@ var Ke = [
 		}}
         >
           <option value="">Everyone</option>
-          ${n.roster.filter((e) => e.active).map((e) => T`<option value=${e.id}>${e.display_name}</option>`)}
+          ${n.roster.filter((e) => e.active).map((e) => E`<option value=${e.id}>${e.display_name}</option>`)}
         </select>
         <button class="add-wide" @click=${() => e.navigate("/homepot/bills/new")}>
           + Add bill
@@ -1335,17 +1373,17 @@ var Ke = [
         </div>
       </div>
 
-      ${n.error === null ? "" : T`<p class="banner" role="alert">
+      ${n.error === null ? "" : E`<p class="banner" role="alert">
               ${n.error}
               <button @click=${() => void t.refresh("all")}>Retry</button>
             </p>`}
-      ${n.loading ? T`<p role="status">Loading…</p>` : T`<h2>${Ke[c - 1]} ${s} — due</h2>
-              ${a.length === 0 ? T`<div class="empty">
+      ${n.loading ? E`<p role="status">Loading…</p>` : E`<h2>${Ke[c - 1]} ${s} — due</h2>
+              ${a.length === 0 ? E`<div class="empty">
                       <p>
                         Nothing due this
                         month${this.search !== "" || this.categoryFilter !== "" || this.memberFilter !== "" ? " matching your filters" : ""}.
                       </p>
-                      ${this.search === "" && this.categoryFilter === "" && this.memberFilter === "" ? T`<p>
+                      ${this.search === "" && this.categoryFilter === "" && this.memberFilter === "" ? E`<p>
                               <button
                                 class="add-wide"
                                 @click=${() => e.navigate("/homepot/bills/new")}
@@ -1353,12 +1391,12 @@ var Ke = [
                                 Add your first bill
                               </button>
                             </p>` : ""}
-                    </div>` : T`<ul>
+                    </div>` : E`<ul>
                       ${a.map((e) => this.renderEntry(e))}
                     </ul>`}
 
               <h2>Bills</h2>
-              ${o.length === 0 ? T`<div class="empty"><p>No bills yet.</p></div>` : T`<ul>
+              ${o.length === 0 ? E`<div class="empty"><p>No bills yet.</p></div>` : E`<ul>
                       ${o.map((e) => this.renderBill(e))}
                     </ul>`}`}
 
@@ -1372,12 +1410,12 @@ var Ke = [
     `;
 	}
 };
-W([I({ attribute: !1 })], G.prototype, "ctx", void 0), W([I({
+W([L({ attribute: !1 })], G.prototype, "ctx", void 0), W([L({
 	type: Boolean,
 	reflect: !0
-})], G.prototype, "wide", void 0), W([L()], G.prototype, "search", void 0), W([L()], G.prototype, "categoryFilter", void 0), W([L()], G.prototype, "memberFilter", void 0), G = W([F("screen-bills")], G);
+})], G.prototype, "wide", void 0), W([R()], G.prototype, "search", void 0), W([R()], G.prototype, "categoryFilter", void 0), W([R()], G.prototype, "memberFilter", void 0), G = W([I("screen-bills")], G);
 // src/components/dialog.ts
-var K = class extends P {
+var K = class extends F {
 	constructor(...e) {
 		super(...e), this.title = "", this.confirmLabel = "", this.open = !1, this.previouslyFocused = null;
 	}
@@ -1496,7 +1534,7 @@ var K = class extends P {
 		this.requestClose();
 	}
 	render() {
-		return this.open ? T`
+		return this.open ? E`
       <div class="backdrop" @click=${this.onBackdrop} aria-hidden="true"></div>
       <div
         class="paper"
@@ -1508,20 +1546,20 @@ var K = class extends P {
       >
         <h2>${this.title}</h2>
         <slot></slot>
-        ${this.confirmLabel === "" ? "" : T`<div class="actions">
+        ${this.confirmLabel === "" ? "" : E`<div class="actions">
                 <button @click=${this.requestClose}>Cancel</button>
                 <button class="primary" @click=${this.requestConfirm}>${this.confirmLabel}</button>
               </div>`}
       </div>
-    ` : T``;
+    ` : E``;
 	}
 };
-W([I()], K.prototype, "title", void 0), W([I({ attribute: "confirm-label" })], K.prototype, "confirmLabel", void 0), W([I({
+W([L()], K.prototype, "title", void 0), W([L({ attribute: "confirm-label" })], K.prototype, "confirmLabel", void 0), W([L({
 	type: Boolean,
 	reflect: !0
-})], K.prototype, "open", void 0), K = W([F("hp-dialog")], K);
+})], K.prototype, "open", void 0), K = W([I("hp-dialog")], K);
 // src/components/money-input.ts
-var q = class extends P {
+var q = class extends F {
 	constructor(...e) {
 		super(...e), this.label = "Amount", this.value = null, this.frequency = null, this.required = !1, this.text = "", this.touched = !1;
 	}
@@ -1587,7 +1625,7 @@ var q = class extends P {
 	}
 	render() {
 		let e = `money-${this.label.toLowerCase().replace(/\W+/g, "-")}`, t = Ge(this.value, this.frequency);
-		return T`
+		return E`
       <label for=${e}>${this.label}</label>
       <input
         id=${e}
@@ -1609,10 +1647,10 @@ var q = class extends P {
     `;
 	}
 };
-W([I()], q.prototype, "label", void 0), W([I({ attribute: !1 })], q.prototype, "value", void 0), W([I({ attribute: !1 })], q.prototype, "frequency", void 0), W([I({
+W([L()], q.prototype, "label", void 0), W([L({ attribute: !1 })], q.prototype, "value", void 0), W([L({ attribute: !1 })], q.prototype, "frequency", void 0), W([L({
 	type: Boolean,
 	attribute: "required"
-})], q.prototype, "required", void 0), W([L()], q.prototype, "text", void 0), W([L()], q.prototype, "touched", void 0), q = W([F("hp-money-input")], q);
+})], q.prototype, "required", void 0), W([R()], q.prototype, "text", void 0), W([R()], q.prototype, "touched", void 0), q = W([I("hp-money-input")], q);
 // src/splits.ts
 var qe = 1e4, Je = class extends Error {};
 function Ye(e, t) {
@@ -1672,7 +1710,7 @@ var Qe = [
 		value: "amount",
 		label: "By amount"
 	}
-], J = class extends P {
+], J = class extends F {
 	constructor(...e) {
 		super(...e), this.members = [], this.amount = 0, this.value = {
 			method: "equal",
@@ -1840,7 +1878,7 @@ var Qe = [
 	}
 	weightInput(e, t) {
 		let n = String((this.value.values[t] ?? 0) / 100);
-		return T`
+		return E`
       <input
         type="number"
         inputmode="decimal"
@@ -1855,20 +1893,20 @@ var Qe = [
 	}
 	render() {
 		let e = this.shares(), t = this.problem(), n = this.value.method === "percent" || this.value.method === "amount" ? this.value.values.reduce((e, t) => e + t, 0) / 100 : null;
-		return T`
+		return E`
       <fieldset>
         <legend>Split</legend>
         <select aria-label="Split method" @change=${this.onMethod}>
-          ${Qe.map((e) => T`
+          ${Qe.map((e) => E`
               <option value=${e.value} ?selected=${this.value.method === e.value}>
                 ${e.label}
               </option>
             `)}
         </select>
 
-        ${this.members.length === 0 ? T`<p class="note">No active members yet.</p>` : this.members.map((t) => {
+        ${this.members.length === 0 ? E`<p class="note">No active members yet.</p>` : this.members.map((t) => {
 			let n = this.value.participants.indexOf(t.id), r = n !== -1;
-			return T`
+			return E`
                   <div class="person">
                     <label>
                       <input
@@ -1885,27 +1923,27 @@ var Qe = [
                       <span>${t.display_name}</span>
                     </label>
                     ${r && (this.value.method === "percent" || this.value.method === "amount") ? this.weightInput(t, n) : ""}
-                    ${r && e ? T`<span class="share">${U(e[t.id] ?? 0)}</span>` : ""}
+                    ${r && e ? E`<span class="share">${U(e[t.id] ?? 0)}</span>` : ""}
                   </div>
                 `;
 		})}
-        ${n === null ? "" : T`<p class="totals ${t === null ? "good" : "bad"}" role="status">
+        ${n === null ? "" : E`<p class="totals ${t === null ? "good" : "bad"}" role="status">
                 ${this.value.method === "percent" ? "Total" : "Sum"}:
                 ${n.toFixed(2)}${this.value.method === "percent" ? "%" : ""}
                 ${this.value.method === "amount" ? ` of ${U(this.amount)}` : ""}
                 ${t === null ? " ✓" : ""}
               </p>`}
-        ${t === null ? "" : T`<p class="totals bad" role="alert">${t}</p>`}
-        ${this.value.method === "income" ? T`<p class="note">
+        ${t === null ? "" : E`<p class="totals bad" role="alert">${t}</p>`}
+        ${this.value.method === "income" ? E`<p class="note">
                 Shares follow each person's income; everyone included must have income sharing on.
                 Others in a proportional split can work out your income from your share.
               </p>` : ""}
-        ${this.incomePreviewError === null ? "" : T`<p class="totals bad" role="alert">${this.incomePreviewError}</p>`}
+        ${this.incomePreviewError === null ? "" : E`<p class="totals bad" role="alert">${this.incomePreviewError}</p>`}
       </fieldset>
     `;
 	}
 };
-W([I({ attribute: !1 })], J.prototype, "members", void 0), W([I({ type: Number })], J.prototype, "amount", void 0), W([I({ attribute: !1 })], J.prototype, "value", void 0), W([I({ attribute: !1 })], J.prototype, "previewIncome", void 0), W([L()], J.prototype, "incomeShares", void 0), W([L()], J.prototype, "incomePreviewError", void 0), J = W([F("hp-split-editor")], J);
+W([L({ attribute: !1 })], J.prototype, "members", void 0), W([L({ type: Number })], J.prototype, "amount", void 0), W([L({ attribute: !1 })], J.prototype, "value", void 0), W([L({ attribute: !1 })], J.prototype, "previewIncome", void 0), W([R()], J.prototype, "incomeShares", void 0), W([R()], J.prototype, "incomePreviewError", void 0), J = W([I("hp-split-editor")], J);
 // src/screens/bill-edit.ts
 function $e() {
 	return {
@@ -1943,7 +1981,7 @@ function et(e) {
 		}
 	};
 }
-var Y = class extends P {
+var Y = class extends F {
 	constructor(...e) {
 		super(...e), this.ctx = null, this.billId = null, this.form = $e(), this.loaded = !1, this.saving = !1, this.error = null, this.splitValid = !1, this.splitProblem = null, this.confirmingDelete = !1, this.confirmingEnd = !1, this.revision = 0, this.unsubscribe = null;
 	}
@@ -2161,16 +2199,16 @@ var Y = class extends P {
 	}
 	render() {
 		let e = this.ctx;
-		if (e === null) return T`<p>Loading…</p>`;
-		if (!this.loaded) return T`<p role="status">Loading…</p>`;
+		if (e === null) return E`<p>Loading…</p>`;
+		if (!this.loaded) return E`<p role="status">Loading…</p>`;
 		let t = e.store, n = t.state.roster.filter((e) => e.active), r = this.form.name.trim() !== "" && this.splitValid && !this.saving;
-		return T`
+		return E`
       <form
         @submit=${(e) => {
 			e.preventDefault(), this.save();
 		}}
       >
-        ${this.error === null ? "" : T`<p class="banner error" role="alert">${this.error}</p>`}
+        ${this.error === null ? "" : E`<p class="banner error" role="alert">${this.error}</p>`}
 
         <div class="field">
           <label for="bill-name">Name</label>
@@ -2203,7 +2241,7 @@ var Y = class extends P {
 		}}
             />
             <datalist id="homepot-categories">
-              ${[...new Set(t.state.bills.map((e) => e.category).filter((e) => e !== ""))].map((e) => T`<option value=${e}></option>`)}
+              ${[...new Set(t.state.bills.map((e) => e.category).filter((e) => e !== ""))].map((e) => E`<option value=${e}></option>`)}
             </datalist>
           </div>
           <div class="field">
@@ -2238,7 +2276,7 @@ var Y = class extends P {
             />
             <label for="bill-oneoff">One-off (no repeats)</label>
           </div>
-          ${this.form.oneOff ? "" : T`<div class="field">
+          ${this.form.oneOff ? "" : E`<div class="field">
                   <label for="bill-frequency">Repeats</label>
                   <select
                     id="bill-frequency"
@@ -2250,7 +2288,7 @@ var Y = class extends P {
 			};
 		}}
                   >
-                    ${Re.map((e) => T`<option value=${e.name}>${e.label}</option>`)}
+                    ${Re.map((e) => E`<option value=${e.name}>${e.label}</option>`)}
                   </select>
                 </div>`}
           <div class="field">
@@ -2298,7 +2336,7 @@ var Y = class extends P {
           <button type="button" @click=${() => e.navigate(B("bills"))}>Cancel</button>
         </div>
 
-        ${this.billId === null ? "" : T`<div class="field">
+        ${this.billId === null ? "" : E`<div class="field">
                   <label for="bill-end">End this bill on (optional)</label>
                   <div class="inline">
                     <input
@@ -2377,9 +2415,824 @@ var Y = class extends P {
     `;
 	}
 };
-W([I({ attribute: !1 })], Y.prototype, "ctx", void 0), W([I({ attribute: !1 })], Y.prototype, "billId", void 0), W([L()], Y.prototype, "form", void 0), W([L()], Y.prototype, "loaded", void 0), W([L()], Y.prototype, "saving", void 0), W([L()], Y.prototype, "error", void 0), W([L()], Y.prototype, "splitValid", void 0), W([L()], Y.prototype, "splitProblem", void 0), W([L()], Y.prototype, "confirmingDelete", void 0), W([L()], Y.prototype, "confirmingEnd", void 0), Y = W([F("screen-bill-edit")], Y);
+W([L({ attribute: !1 })], Y.prototype, "ctx", void 0), W([L({ attribute: !1 })], Y.prototype, "billId", void 0), W([R()], Y.prototype, "form", void 0), W([R()], Y.prototype, "loaded", void 0), W([R()], Y.prototype, "saving", void 0), W([R()], Y.prototype, "error", void 0), W([R()], Y.prototype, "splitValid", void 0), W([R()], Y.prototype, "splitProblem", void 0), W([R()], Y.prototype, "confirmingDelete", void 0), W([R()], Y.prototype, "confirmingEnd", void 0), Y = W([I("screen-bill-edit")], Y);
+// src/goals.ts
+function tt(e, t) {
+	return t <= 0 ? 0 : Math.max(0, Math.min(100, Math.round(e / t * 100)));
+}
+function nt(e) {
+	return `${e}-01`;
+}
+var rt = [
+	"January",
+	"February",
+	"March",
+	"April",
+	"May",
+	"June",
+	"July",
+	"August",
+	"September",
+	"October",
+	"November",
+	"December"
+];
+function it(e) {
+	let [t, n] = e.split("-").map(Number);
+	return `${rt[(n ?? 1) - 1] ?? ""} ${t}`;
+}
+function at(e, t, n) {
+	if (t.participants.length === 0) return "Choose at least one person.";
+	if (e !== "joint") return null;
+	if (t.method === "percent") {
+		if (t.values.length !== t.participants.length) return "Every person needs a percentage.";
+		if (t.values.reduce((e, t) => e + t, 0) !== 1e4) return "Percentages must add up to 100%.";
+	} else if (t.method === "amount") {
+		if (n === null) return "An amount split needs a planned monthly figure to total.";
+		if (t.values.length !== t.participants.length) return "Every person needs an amount.";
+		if (t.values.reduce((e, t) => e + t, 0) !== n) return "Amounts must add up to the planned monthly figure.";
+	}
+	return null;
+}
+// src/screens/goals.ts
+function ot() {
+	return H().slice(0, 7);
+}
+function st(e) {
+	return {
+		id: null,
+		revision: 0,
+		goalType: "personal",
+		name: "",
+		target: null,
+		targetMonth: ot(),
+		plannedMonthly: null,
+		split: {
+			method: "equal",
+			participants: e === null ? [] : [e],
+			values: []
+		}
+	};
+}
+function ct(e) {
+	return {
+		id: e.id,
+		revision: e.revision,
+		goalType: e.type,
+		name: e.name,
+		target: e.target,
+		targetMonth: e.target_date.slice(0, 7),
+		plannedMonthly: e.planned_monthly,
+		split: {
+			...e.split,
+			participants: [...e.split.participants],
+			values: [...e.split.values]
+		}
+	};
+}
+var X = class extends F {
+	constructor(...e) {
+		super(...e), this.ctx = null, this.form = st(null), this.editorOpen = !1, this.contributionForm = null, this.confirmingArchive = null, this.confirmingDelete = null, this.expandedId = null, this.saving = !1, this.error = null, this.unsubscribe = null;
+	}
+	static {
+		this.styles = o`
+    :host {
+      display: block;
+      max-width: 720px;
+    }
+    h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      margin: 20px 0 8px;
+    }
+    ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    li.card {
+      background: var(--card-background-color);
+      border: 1px solid var(--divider-color);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    li.card.archived {
+      opacity: 0.75;
+    }
+    .row {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .row .name {
+      font-weight: 500;
+      flex: 1;
+      min-width: 0;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 0.75rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid currentColor;
+    }
+    .badge.joint {
+      color: var(--primary-color, #1f6f8b);
+    }
+    .badge.personal {
+      opacity: 0.75;
+    }
+    .badge.overdue {
+      color: var(--error-color, #b4436c);
+    }
+    .badge.reached {
+      color: var(--success-color, #2a9d8f);
+    }
+    .badge.archived {
+      opacity: 0.75;
+    }
+    .meta {
+      font-size: 0.8125rem;
+      opacity: 0.7;
+      margin-top: 2px;
+    }
+    .progress {
+      margin-top: 8px;
+    }
+    .bar {
+      height: 8px;
+      border-radius: 4px;
+      background: color-mix(in srgb, var(--divider-color) 60%, transparent);
+      overflow: hidden;
+    }
+    .fill {
+      height: 100%;
+      border-radius: 4px;
+      background: var(--primary-color, #1f6f8b);
+    }
+    .fill.done {
+      background: var(--success-color, #2a9d8f);
+    }
+    .figures {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 16px;
+      margin-top: 8px;
+      font-size: 0.875rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .figures .suggested {
+      font-weight: 600;
+    }
+    .shares {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 32px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid var(--divider-color);
+      font-size: 0.8125rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .chip .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex: none;
+    }
+    .actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+    button {
+      min-height: 44px; /* touch target (plan §5) */
+      padding: 0 14px;
+      font: inherit;
+      font-size: 0.875rem;
+      color: var(--primary-text-color);
+      background: transparent;
+      border: 1px solid var(--divider-color);
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    button.primary {
+      background: var(--primary-color, #1f6f8b);
+      border-color: transparent;
+      color: var(--text-primary-color, #fff);
+    }
+    button.danger {
+      color: var(--error-color, #b4436c);
+      border-color: var(--error-color, #b4436c);
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+    button:focus-visible {
+      outline: 2px solid var(--primary-color, #1f6f8b);
+      outline-offset: 2px;
+    }
+    .contributions {
+      margin-top: 8px;
+      border-top: 1px solid var(--divider-color);
+      padding-top: 8px;
+    }
+    .contributions li {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      min-height: 44px;
+      font-size: 0.875rem;
+    }
+    .contributions .who {
+      flex: 1;
+      min-width: 0;
+    }
+    .contributions .amount {
+      font-variant-numeric: tabular-nums;
+    }
+    .contributions .amount.withdrawal {
+      color: var(--error-color, #b4436c);
+    }
+    .contributions .note {
+      width: 100%;
+      font-size: 0.8125rem;
+      opacity: 0.7;
+    }
+    .contributions button {
+      min-height: 36px;
+      padding: 0 10px;
+      font-size: 0.8125rem;
+    }
+    .empty {
+      padding: 24px;
+      text-align: center;
+      opacity: 0.75;
+      border: 1px dashed var(--divider-color);
+      border-radius: 12px;
+    }
+    .banner {
+      margin: 0 0 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: color-mix(in srgb, var(--error-color, #b4436c) 15%, transparent);
+      border: 1px solid var(--error-color, #b4436c);
+      font-size: 0.875rem;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 12px;
+    }
+    .field > label {
+      font-size: 0.875rem;
+      opacity: 0.75;
+    }
+    .field input[type="text"],
+    .field input[type="month"],
+    .field input[type="date"],
+    .field select {
+      min-height: 44px;
+      font: inherit;
+      color: var(--primary-text-color);
+      background: var(--card-background-color);
+      border: 1px solid var(--divider-color);
+      border-radius: 8px;
+      padding: 8px 12px;
+      box-sizing: border-box;
+      width: 100%;
+    }
+    .toggle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      margin-bottom: 12px;
+    }
+    .toggle input {
+      width: 20px;
+      height: 20px;
+    }
+  `;
+	}
+	disconnectedCallback() {
+		super.disconnectedCallback(), this.unsubscribe?.(), this.unsubscribe = null;
+	}
+	willUpdate(e) {
+		e.has("ctx") && this.ctx !== null && this.unsubscribe === null && (this.unsubscribe = this.ctx.store.subscribe(() => this.requestUpdate()));
+	}
+	openEditor(e) {
+		let t = this.ctx?.store.state.session?.member?.id ?? null;
+		this.form = e === null ? st(t) : ct(e), this.error = null, this.editorOpen = !0, this.ctx?.openDialog("goal-editor", () => {
+			this.editorOpen = !1;
+		});
+	}
+	closeEditor() {
+		this.editorOpen = !1, this.ctx?.dismissDialog("goal-editor");
+	}
+	onSplitChange(e) {
+		this.form = {
+			...this.form,
+			split: e.detail.split
+		};
+	}
+	async saveGoal() {
+		let e = this.ctx;
+		if (e === null || this.saving) return;
+		if (this.form.name.trim() === "") {
+			this.error = "Give the goal a name.";
+			return;
+		}
+		if (this.form.target === null || this.form.target <= 0) {
+			this.error = "Enter a target greater than zero.";
+			return;
+		}
+		let t = at(this.form.goalType, this.form.split, this.form.plannedMonthly);
+		if (t !== null) {
+			this.error = t;
+			return;
+		}
+		this.saving = !0, this.error = null;
+		let n = nt(this.form.targetMonth);
+		try {
+			if (this.form.id === null) await e.store.api.goalCreate({
+				goal_type: this.form.goalType,
+				name: this.form.name.trim(),
+				target: this.form.target,
+				target_date: n,
+				...this.form.plannedMonthly === null ? {} : { planned_monthly: this.form.plannedMonthly },
+				...this.form.goalType === "joint" ? { split: this.form.split } : {}
+			});
+			else {
+				let t = {
+					name: this.form.name.trim(),
+					target: this.form.target,
+					target_date: n,
+					planned_monthly: this.form.plannedMonthly
+				};
+				this.form.goalType === "joint" && (t.split = this.form.split), await e.store.api.goalUpdate(this.form.id, this.form.revision, t);
+			}
+			await e.store.refresh("goals"), this.closeEditor();
+		} catch (e) {
+			this.handleError(e);
+		} finally {
+			this.saving = !1;
+		}
+	}
+	handleError(e) {
+		e instanceof V && e.code === "conflict" ? (this.error = "This goal changed in another session. Reload and try again.", this.ctx?.store.refresh("goals")) : this.error = e instanceof Error ? e.message : "Saving failed.";
+	}
+	openContribution(e) {
+		this.contributionForm = {
+			goalId: e.id,
+			amount: null,
+			withdraw: !1,
+			date: H(),
+			note: ""
+		}, this.error = null, this.ctx?.openDialog("goal-contribution", () => {
+			this.contributionForm = null;
+		});
+	}
+	async saveContribution() {
+		let e = this.ctx, t = this.contributionForm;
+		if (!(e === null || t === null || this.saving)) {
+			if (t.amount === null || t.amount <= 0) this.error = "Enter an amount greater than zero.";
+			else {
+				this.saving = !0, this.error = null;
+				try {
+					await e.store.api.contributionAdd(t.goalId, t.withdraw ? -t.amount : t.amount, t.date, t.note), await e.store.refresh("goals"), this.contributionForm = null, e.dismissDialog("goal-contribution");
+				} catch (e) {
+					this.error = e instanceof Error ? e.message : "Saving the contribution failed.";
+				} finally {
+					this.saving = !1;
+				}
+			}
+		}
+	}
+	async deleteContribution(e) {
+		let t = this.ctx;
+		if (t !== null) try {
+			await t.store.api.contributionDelete(e.id), await t.store.refresh("goals");
+		} catch (e) {
+			this.error = e instanceof Error ? e.message : "Deleting failed.";
+		}
+	}
+	async archiveGoal(e) {
+		let t = this.ctx;
+		if (t !== null) {
+			this.confirmingArchive = null, t.dismissDialog("goal-archive");
+			try {
+				await t.store.api.goalArchive(e.id), await t.store.refresh("goals");
+			} catch (e) {
+				this.error = e instanceof Error ? e.message : "Archiving failed.";
+			}
+		}
+	}
+	async restoreGoal(e) {
+		let t = this.ctx;
+		if (t !== null) try {
+			await t.store.api.goalUpdate(e.id, e.revision, { archived: !1 }), await t.store.refresh("goals");
+		} catch (e) {
+			this.handleError(e);
+		}
+	}
+	async deleteGoal(e) {
+		let t = this.ctx;
+		if (t !== null) {
+			this.confirmingDelete = null, t.dismissDialog("goal-delete");
+			try {
+				await t.store.api.goalDelete(e.id), await t.store.refresh("goals");
+			} catch (e) {
+				this.error = e instanceof Error ? e.message : "Deleting failed.";
+			}
+		}
+	}
+	renderGoal(e) {
+		let t = this.ctx;
+		if (t === null) return E`<li></li>`;
+		let n = t.store, r = n.state.session?.member?.id ?? null, i = tt(e.saved, e.target), a = e.saved >= e.target, o = n.state.contributions.filter((t) => t.goal_id === e.id).sort((e, t) => t.date.localeCompare(e.date) || e.id.localeCompare(t.id)), s = this.expandedId === e.id;
+		return E`
+      <li class="card ${e.archived ? "archived" : ""}">
+        <div class="row">
+          <span class="name">${e.name}</span>
+          <span class="badge ${e.type}"> ${e.type === "joint" ? "Joint" : "Personal"} </span>
+          ${e.archived ? E`<span class="badge archived">Archived</span>` : ""}
+          ${e.overdue && !a ? E`<span class="badge overdue">Overdue</span>` : a ? E`<span class="badge reached">Target reached</span>` : ""}
+        </div>
+        <div class="meta">
+          Target ${U(e.target)} by ${it(e.target_date)}
+        </div>
+        <div class="progress">
+          <div
+            class="bar"
+            role="img"
+            aria-label=${`${U(e.saved)} of ${U(e.target)} saved (${i}%)`}
+          >
+            <div class="fill ${a ? "done" : ""}" style="width:${i}%"></div>
+          </div>
+          <div class="figures">
+            <span>${U(e.saved)} of ${U(e.target)}</span>
+            ${e.planned_monthly === null ? "" : E`<span>Planned ${U(e.planned_monthly)}/month</span>`}
+            ${a ? E`<span class="suggested">Saved in full 🎉</span>` : e.overdue ? E`<span class="suggested">The target date has passed</span>` : E`<span class="suggested"
+                      >Suggested ${U(e.suggested_monthly)}/month</span
+                    >`}
+          </div>
+        </div>
+        ${e.suggested_shares === null ? "" : E`<div class="shares">
+                ${Object.entries(e.suggested_shares).map(([e, t]) => this.renderShareChip(e, t))}
+              </div>`}
+        <div class="actions">
+          ${e.archived ? E`<button @click=${() => void this.restoreGoal(e)}>Restore</button>` : E`<button class="primary" @click=${() => this.openContribution(e)}>
+                    Add money
+                  </button>
+                  <button @click=${() => this.openEditor(e)}>Edit</button>
+                  <button
+                    @click=${() => {
+			this.confirmingArchive = e, t.openDialog("goal-archive", () => {
+				this.confirmingArchive = null;
+			});
+		}}
+                  >
+                    Archive
+                  </button>`}
+          <button
+            class="danger"
+            @click=${() => {
+			this.confirmingDelete = e, t.openDialog("goal-delete", () => {
+				this.confirmingDelete = null;
+			});
+		}}
+          >
+            Delete
+          </button>
+          <button
+            aria-expanded=${s ? "true" : "false"}
+            @click=${() => {
+			this.expandedId = s ? null : e.id;
+		}}
+          >
+            ${s ? "Hide history" : `History (${o.length})`}
+          </button>
+        </div>
+        ${s ? E`<div class="contributions">
+                ${o.length === 0 ? E`<p class="meta">No contributions yet.</p>` : E`<ul>
+                        ${o.map((e) => this.renderContribution(e, r))}
+                      </ul>`}
+              </div>` : ""}
+      </li>
+    `;
+	}
+	renderShareChip(e, t) {
+		let n = this.ctx?.store;
+		return E`
+      <span class="chip">
+        <span
+          class="dot"
+          style="background:${n?.memberColour(e) ?? "#888888"}"
+          aria-hidden="true"
+        ></span>
+        ${n?.memberName(e) ?? "Former member"} ${U(t)}
+      </span>
+    `;
+	}
+	renderContribution(e, t) {
+		let n = this.ctx?.store, r = e.amount < 0;
+		return E`
+      <li>
+        <span class="who">
+          ${n?.memberName(e.member_id) ?? "Former member"} · ${e.date}
+        </span>
+        <span class="amount ${r ? "withdrawal" : ""}">
+          ${r ? "−" : ""}${U(Math.abs(e.amount))}
+        </span>
+        ${e.member_id === t ? E`<button
+                aria-label=${`Delete this contribution of ${U(Math.abs(e.amount))}`}
+                @click=${() => void this.deleteContribution(e)}
+              >
+                Delete
+              </button>` : ""}
+        ${e.note === "" ? "" : E`<span class="note">${e.note}</span>`}
+      </li>
+    `;
+	}
+	renderGoalEditor() {
+		let e = this.ctx;
+		if (e === null) return E``;
+		let t = e.store, n = t.state.roster.filter((e) => e.active), r = this.form.goalType === "joint", i = this.form.id !== null;
+		return E`
+      <hp-dialog
+        .open=${this.editorOpen}
+        title=${i ? "Edit goal" : "Add goal"}
+        confirm-label=${this.saving ? "Saving…" : "Save"}
+        @dialog-confirm=${() => void this.saveGoal()}
+        @dialog-close=${this.closeEditor}
+      >
+        ${this.error === null ? "" : E`<p class="banner" role="alert">${this.error}</p>`}
+        <div class="field">
+          <label for="goal-name">Name</label>
+          <input
+            id="goal-name"
+            type="text"
+            .value=${this.form.name}
+            @input=${(e) => {
+			this.form = {
+				...this.form,
+				name: e.target.value
+			};
+		}}
+          />
+        </div>
+        <div class="field">
+          <label>Goal type</label>
+          ${i ? E`<p class="meta">
+                  ${this.form.goalType === "joint" ? "Joint" : "Personal"} — a goal's type is fixed
+                  at creation.
+                </p>` : E`<select
+                  aria-label="Goal type"
+                  .value=${this.form.goalType}
+                  @change=${(e) => {
+			let n = e.target.value, r = t.state.session?.member?.id ?? null;
+			this.form = {
+				...this.form,
+				goalType: n,
+				split: n === "joint" ? {
+					method: "equal",
+					participants: r === null ? [] : [r],
+					values: []
+				} : this.form.split
+			};
+		}}
+                >
+                  <option value="personal">Personal (only you can see it)</option>
+                  <option value="joint">Joint (visible to everyone)</option>
+                </select>`}
+        </div>
+        <div class="field">
+          <hp-money-input
+            label="Target"
+            required
+            .value=${this.form.target}
+            @money-change=${(e) => {
+			this.form = {
+				...this.form,
+				target: e.detail.value
+			};
+		}}
+          ></hp-money-input>
+        </div>
+        <div class="field">
+          <label for="goal-target-month">Target month</label>
+          <input
+            id="goal-target-month"
+            type="month"
+            .value=${this.form.targetMonth}
+            @change=${(e) => {
+			this.form = {
+				...this.form,
+				targetMonth: e.target.value
+			};
+		}}
+          />
+        </div>
+        <div class="field">
+          <hp-money-input
+            label="Planned monthly (optional)"
+            .value=${this.form.plannedMonthly}
+            @money-change=${(e) => {
+			this.form = {
+				...this.form,
+				plannedMonthly: e.detail.value
+			};
+		}}
+          ></hp-money-input>
+        </div>
+        ${r ? E`<hp-split-editor
+                .members=${n}
+                .amount=${this.form.plannedMonthly ?? 0}
+                .value=${this.form.split}
+                .previewIncome=${(e, n) => t.api.previewSplit(e, n).then((e) => e.shares)}
+                @split-change=${this.onSplitChange}
+              ></hp-split-editor>` : E`<p class="meta">
+                A personal goal is visible only to you — including to HomePot admins — and its
+                contributions are yours alone.
+              </p>`}
+        ${r ? E`<p class="meta">
+                Joint goals are visible to every member, and every member can add money to them.
+              </p>` : ""}
+      </hp-dialog>
+    `;
+	}
+	renderContributionDialog() {
+		let e = this.ctx, t = this.contributionForm;
+		if (e === null || t === null) return E``;
+		let n = e.store.state.goals.find((e) => e.id === t.goalId);
+		return E`
+      <hp-dialog
+        .open=${!0}
+        title=${t.withdraw ? "Withdraw from goal" : `Add money to ${n?.name ?? "goal"}`}
+        confirm-label=${this.saving ? "Saving…" : "Save"}
+        @dialog-confirm=${() => void this.saveContribution()}
+        @dialog-close=${() => {
+			this.contributionForm = null, e.dismissDialog("goal-contribution");
+		}}
+      >
+        ${this.error === null ? "" : E`<p class="banner" role="alert">${this.error}</p>`}
+        <div class="toggle">
+          <input
+            id="goal-withdraw"
+            type="checkbox"
+            .checked=${t.withdraw}
+            @change=${(e) => {
+			this.contributionForm = {
+				...t,
+				withdraw: e.target.checked
+			};
+		}}
+          />
+          <label for="goal-withdraw">Withdraw (take money back out)</label>
+        </div>
+        <div class="field">
+          <hp-money-input
+            label="Amount"
+            required
+            .value=${t.amount}
+            @money-change=${(e) => {
+			this.contributionForm = {
+				...t,
+				amount: e.detail.value
+			};
+		}}
+          ></hp-money-input>
+        </div>
+        <div class="field">
+          <label for="goal-contribution-date">Date</label>
+          <input
+            id="goal-contribution-date"
+            type="date"
+            .value=${t.date}
+            @change=${(e) => {
+			this.contributionForm = {
+				...t,
+				date: e.target.value
+			};
+		}}
+          />
+        </div>
+        <div class="field">
+          <label for="goal-contribution-note">Note (optional)</label>
+          <input
+            id="goal-contribution-note"
+            type="text"
+            .value=${t.note}
+            @input=${(e) => {
+			this.contributionForm = {
+				...t,
+				note: e.target.value
+			};
+		}}
+          />
+        </div>
+      </hp-dialog>
+    `;
+	}
+	render() {
+		let e = this.ctx;
+		if (e === null) return E`<p>Loading…</p>`;
+		let t = e.store, { state: n } = t, r = n.session?.member;
+		if (n.session !== null && r === null) return E`
+        <div class="empty">
+          <p>You are not a HomePot member yet.</p>
+          <p>Ask an admin to turn you on in Settings → Members.</p>
+        </div>
+      `;
+		if (r != null && !r.active) return E`<div class="empty"><p>HomePot is turned off for you.</p></div>`;
+		let i = n.goals.filter((e) => !e.archived), a = n.goals.filter((e) => e.archived);
+		return E`
+      ${n.error === null ? "" : E`<p class="banner" role="alert">
+              ${n.error}
+              <button @click=${() => void t.refresh("goals")}>Retry</button>
+            </p>`}
+      ${n.loading ? E`<p role="status">Loading…</p>` : E`<h2>Goals</h2>
+              ${i.length === 0 ? E`<div class="empty">
+                      <p>No goals yet.</p>
+                      <p>
+                        A goal is something you are saving towards — a trip, a car, a rainy-day
+                        fund. Personal goals stay private to you; joint goals are shared with the
+                        whole household.
+                      </p>
+                      <p>
+                        <button class="primary" @click=${() => this.openEditor(null)}>
+                          Add your first goal
+                        </button>
+                      </p>
+                    </div>` : E`<ul>
+                      ${i.map((e) => this.renderGoal(e))}
+                    </ul>`}
+              <p>
+                <button class="primary" @click=${() => this.openEditor(null)}>+ Add goal</button>
+              </p>
+              ${a.length === 0 ? "" : E`<h2>Archived</h2>
+                      <ul>
+                        ${a.map((e) => this.renderGoal(e))}
+                      </ul>`}`}
+      ${this.renderGoalEditor()} ${this.renderContributionDialog()}
+
+      <hp-dialog
+        .open=${this.confirmingArchive !== null}
+        title="Archive this goal?"
+        confirm-label="Archive"
+        @dialog-confirm=${() => {
+			let e = this.confirmingArchive;
+			e !== null && this.archiveGoal(e);
+		}}
+        @dialog-close=${() => {
+			this.confirmingArchive = null, e.dismissDialog("goal-archive");
+		}}
+      >
+        <p>
+          The goal moves to the archived list. Its history and contributions stay; you can restore
+          it any time.
+        </p>
+      </hp-dialog>
+
+      <hp-dialog
+        .open=${this.confirmingDelete !== null}
+        title="Delete this goal?"
+        confirm-label="Delete"
+        @dialog-confirm=${() => {
+			let e = this.confirmingDelete;
+			e !== null && this.deleteGoal(e);
+		}}
+        @dialog-close=${() => {
+			this.confirmingDelete = null, e.dismissDialog("goal-delete");
+		}}
+      >
+        <p>
+          This removes the goal and all its contributions. Only do this for mistakes — archiving
+          keeps the history.
+        </p>
+      </hp-dialog>
+    `;
+	}
+};
+W([L({ attribute: !1 })], X.prototype, "ctx", void 0), W([R()], X.prototype, "form", void 0), W([R()], X.prototype, "editorOpen", void 0), W([R()], X.prototype, "contributionForm", void 0), W([R()], X.prototype, "confirmingArchive", void 0), W([R()], X.prototype, "confirmingDelete", void 0), W([R()], X.prototype, "expandedId", void 0), W([R()], X.prototype, "saving", void 0), W([R()], X.prototype, "error", void 0), X = W([I("screen-goals")], X);
 // src/screens/my-money.ts
-function tt() {
+function lt() {
 	return {
 		id: null,
 		revision: 0,
@@ -2392,9 +3245,9 @@ function tt() {
 		endDate: ""
 	};
 }
-var X = class extends P {
+var Z = class extends F {
 	constructor(...e) {
-		super(...e), this.ctx = null, this.form = tt(), this.editorOpen = !1, this.confirmingDelete = null, this.confirmingEnd = !1, this.pendingEnd = null, this.error = null, this.saving = !1, this.unsubscribe = null;
+		super(...e), this.ctx = null, this.form = lt(), this.editorOpen = !1, this.confirmingDelete = null, this.confirmingEnd = !1, this.pendingEnd = null, this.error = null, this.saving = !1, this.unsubscribe = null;
 	}
 	static {
 		this.styles = o`
@@ -2556,7 +3409,7 @@ var X = class extends P {
 		e.has("ctx") && this.ctx !== null && this.unsubscribe === null && (this.unsubscribe = this.ctx.store.subscribe(() => this.requestUpdate()));
 	}
 	openEditor(e) {
-		this.form = e === null ? tt() : {
+		this.form = e === null ? lt() : {
 			id: e.id,
 			revision: e.revision,
 			name: e.name,
@@ -2626,11 +3479,11 @@ var X = class extends P {
 	}
 	summary() {
 		let e = this.ctx;
-		if (e === null) return T``;
+		if (e === null) return E``;
 		let t = e.store, n = t.state.session?.member;
-		if (n == null) return T``;
+		if (n == null) return E``;
 		let r = t.state.entries.filter((e) => !e.skipped), i = r.reduce((e, t) => e + (t.shares[n.id] ?? 0), 0), a = r.reduce((e, t) => e + (t.paid[n.id] === void 0 ? 0 : t.shares[n.id] ?? 0), 0), o = t.state.incomes.filter((e) => e.member_id === n.id && !e.one_off && e.end_date === null).reduce((e, t) => e + (We(t.amount, t.frequency) ?? 0), 0), s = o - i;
-		return T`
+		return E`
       <h2>This month</h2>
       <table>
         <tbody>
@@ -2660,24 +3513,24 @@ var X = class extends P {
 	}
 	render() {
 		let e = this.ctx;
-		if (e === null) return T`<p>Loading…</p>`;
+		if (e === null) return E`<p>Loading…</p>`;
 		let t = e.store, { state: n } = t, r = n.session?.member;
-		if (n.session !== null && r === null) return T`
+		if (n.session !== null && r === null) return E`
         <div class="empty">
           <p>You are not a HomePot member yet.</p>
           <p>Ask an admin to turn you on in Settings → Members.</p>
         </div>
       `;
-		if (r != null && !r.active) return T`<div class="empty"><p>HomePot is turned off for you.</p></div>`;
+		if (r != null && !r.active) return E`<div class="empty"><p>HomePot is turned off for you.</p></div>`;
 		let i = n.incomes.filter((e) => e.end_date === null), a = n.incomes.filter((e) => e.end_date !== null);
-		return T`
-      ${n.error === null ? "" : T`<p class="banner" role="alert">
+		return E`
+      ${n.error === null ? "" : E`<p class="banner" role="alert">
               ${n.error} <button @click=${() => t.setError(null)}>Dismiss</button>
             </p>`}
       ${this.summary()}
 
       <h2>Your income</h2>
-      ${i.length === 0 ? T`<div class="empty">
+      ${i.length === 0 ? E`<div class="empty">
               <p>No income recorded yet.</p>
               <p>
                 Adding income unlocks income-proportional bill splits (with your consent) and powers
@@ -2686,14 +3539,14 @@ var X = class extends P {
               <p>
                 <button class="primary" @click=${() => this.openEditor(null)}>Add income</button>
               </p>
-            </div>` : T`<ul>
+            </div>` : E`<ul>
               ${i.map((e) => this.renderIncome(e))}
             </ul>`}
       <p>
         <button class="primary" @click=${() => this.openEditor(null)}>+ Add income</button>
       </p>
 
-      ${a.length === 0 ? "" : T`<h2>Ended</h2>
+      ${a.length === 0 ? "" : E`<h2>Ended</h2>
               <ul>
                 ${a.map((e) => this.renderIncome(e))}
               </ul>`}
@@ -2746,7 +3599,7 @@ var X = class extends P {
           />
           <label for="income-oneoff">One-off (a bonus, for example)</label>
         </div>
-        ${this.form.oneOff ? "" : T`<div class="field">
+        ${this.form.oneOff ? "" : E`<div class="field">
                 <label for="income-frequency">Repeats</label>
                 <select
                   id="income-frequency"
@@ -2758,7 +3611,7 @@ var X = class extends P {
 			};
 		}}
                 >
-                  ${Re.map((e) => T`<option value=${e.name}>${e.label}</option>`)}
+                  ${Re.map((e) => E`<option value=${e.name}>${e.label}</option>`)}
                 </select>
               </div>`}
         <div class="field">
@@ -2775,7 +3628,7 @@ var X = class extends P {
 		}}
           />
         </div>
-        ${this.form.id === null ? "" : T`<p>
+        ${this.form.id === null ? "" : E`<p>
                 Changing the amount keeps history: the old figure stays on record until today, and a
                 new record starts.
               </p>`}
@@ -2814,7 +3667,7 @@ var X = class extends P {
 	}
 	renderIncome(e) {
 		let t = e.one_off ? "one-off" : (e.frequency ?? "").replace(/_/g, " "), n = this.ctx;
-		return T`
+		return E`
       <li class="card">
         <div class="row">
           <span class="name">${e.name}</span>
@@ -2824,7 +3677,7 @@ var X = class extends P {
           ${t} · from ${e.anchor_date}
           ${e.end_date === null ? "" : ` · ended ${e.end_date}`}
         </div>
-        ${e.end_date === null && n !== null ? T`<div class="actions">
+        ${e.end_date === null && n !== null ? E`<div class="actions">
                 <button @click=${() => this.openEditor(e)}>Edit</button>
                 <button
                   @click=${() => {
@@ -2850,12 +3703,9 @@ var X = class extends P {
     `;
 	}
 };
-W([I({ attribute: !1 })], X.prototype, "ctx", void 0), W([L()], X.prototype, "form", void 0), W([L()], X.prototype, "editorOpen", void 0), W([L()], X.prototype, "confirmingDelete", void 0), W([L()], X.prototype, "confirmingEnd", void 0), W([L()], X.prototype, "error", void 0), W([L()], X.prototype, "saving", void 0), X = W([F("screen-my-money")], X);
+W([L({ attribute: !1 })], Z.prototype, "ctx", void 0), W([R()], Z.prototype, "form", void 0), W([R()], Z.prototype, "editorOpen", void 0), W([R()], Z.prototype, "confirmingDelete", void 0), W([R()], Z.prototype, "confirmingEnd", void 0), W([R()], Z.prototype, "error", void 0), W([R()], Z.prototype, "saving", void 0), Z = W([I("screen-my-money")], Z);
 // src/screens/placeholder.ts
-var Z = class extends P {
-	constructor(...e) {
-		super(...e), this.screen = "overview";
-	}
+var ut = class extends F {
 	static {
 		this.styles = o`
     :host {
@@ -2880,15 +3730,15 @@ var Z = class extends P {
   `;
 	}
 	render() {
-		return T`
-      <h2>${this.screen === "goals" ? "Goals" : "Overview"}</h2>
-      <p>This screen arrives in ${this.screen === "goals" ? "phase 6" : "phase 7"}. Bills and My money are ready now.</p>
+		return E`
+      <h2>Overview</h2>
+      <p>The overview pot arrives in phase 7. Bills, Goals and My money are ready now.</p>
     `;
 	}
 };
-W([I()], Z.prototype, "screen", void 0), Z = W([F("screen-placeholder")], Z);
+ut = W([I("screen-placeholder")], ut);
 // src/screens/settings.ts
-var nt = [
+var dt = [
 	"#e63946",
 	"#f4a261",
 	"#2a9d8f",
@@ -2897,9 +3747,9 @@ var nt = [
 	"#00bbf9",
 	"#f15bb5",
 	"#00f5d4"
-], Q = class extends P {
+], Q = class extends F {
 	constructor(...e) {
-		super(...e), this.ctx = null, this.displayName = "", this.colour = nt[0], this.shareIncome = !1, this.remindDays = 3, this.remindTime = "09:00", this.initialised = !1, this.saving = !1, this.saved = !1, this.error = null, this.candidates = [], this.fullMembers = [], this.pendingToggle = null, this.confirmingErase = null, this.unsubscribe = null;
+		super(...e), this.ctx = null, this.displayName = "", this.colour = dt[0], this.shareIncome = !1, this.remindDays = 3, this.remindTime = "09:00", this.initialised = !1, this.saving = !1, this.saved = !1, this.error = null, this.candidates = [], this.fullMembers = [], this.pendingToggle = null, this.confirmingErase = null, this.unsubscribe = null;
 	}
 	static {
 		this.styles = o`
@@ -3158,12 +4008,12 @@ var nt = [
 	}
 	render() {
 		let e = this.ctx;
-		if (e === null) return T`<p>Loading…</p>`;
+		if (e === null) return E`<p>Loading…</p>`;
 		let t = e.store.state.session, n = t?.member ?? null;
-		return T`
-      ${this.error === null ? "" : T`<p class="banner error" role="alert">${this.error}</p>`}
-      ${this.saved ? T`<p class="banner success" role="status">Saved.</p>` : ""}
-      ${n === null ? T`<section>
+		return E`
+      ${this.error === null ? "" : E`<p class="banner error" role="alert">${this.error}</p>`}
+      ${this.saved ? E`<p class="banner success" role="status">Saved.</p>` : ""}
+      ${n === null ? E`<section>
               <h2>You</h2>
               <p>
                 You are not a HomePot member.
@@ -3181,15 +4031,15 @@ var nt = [
 			this.pendingToggle = null, e.dismissDialog("member-toggle");
 		}}
       >
-        ${this.pendingToggle?.turningOff === !0 ? T`<p>
+        ${this.pendingToggle?.turningOff === !0 ? E`<p>
                   Their data is kept and they disappear from pickers. Equal and income splits
                   recalculate among the others; percent and amount splits are flagged "Needs review"
                   until fixed.
                 </p>
-                ${this.pendingToggle.affectedBills.length === 0 ? T`<p>No bills involve them right now.</p>` : T`<p>Bills affected:</p>
+                ${this.pendingToggle.affectedBills.length === 0 ? E`<p>No bills involve them right now.</p>` : E`<p>Bills affected:</p>
                         <ul class="affected">
-                          ${this.pendingToggle.affectedBills.map((e) => T`<li>${e}</li>`)}
-                        </ul>`}` : T`<p>They become an active member immediately and keep any data they had.</p>`}
+                          ${this.pendingToggle.affectedBills.map((e) => E`<li>${e}</li>`)}
+                        </ul>`}` : E`<p>They become an active member immediately and keep any data they had.</p>`}
       </hp-dialog>
 
       <hp-dialog
@@ -3212,10 +4062,10 @@ var nt = [
     `;
 	}
 	renderProfile(e) {
-		return T`
+		return E`
       <section>
         <h2>Your profile</h2>
-        ${e.active ? "" : T`<p class="banner error" role="status">
+        ${e.active ? "" : E`<p class="banner error" role="status">
                 HomePot is turned off for you. An admin can turn you back on.
               </p>`}
         <div class="field">
@@ -3232,7 +4082,7 @@ var nt = [
         <div class="field">
           <label id="colour-label">Colour</label>
           <div class="swatches" role="group" aria-labelledby="colour-label">
-            ${nt.map((e) => T`
+            ${dt.map((e) => E`
                 <button
                   class="swatch"
                   style="background:${e}"
@@ -3293,11 +4143,11 @@ var nt = [
     `;
 	}
 	renderAdmin() {
-		return T`
+		return E`
       <section>
         <h2>Members</h2>
-        ${this.fullMembers.length === 0 ? T`<div class="empty"><p>No members yet — enable someone below.</p></div>` : T`<ul class="members">
-                ${this.fullMembers.map((e) => T`
+        ${this.fullMembers.length === 0 ? E`<div class="empty"><p>No members yet — enable someone below.</p></div>` : E`<ul class="members">
+                ${this.fullMembers.map((e) => E`
                     <li class=${e.active ? "" : "off"}>
                       <span
                         class="dot"
@@ -3330,8 +4180,8 @@ var nt = [
                   `)}
               </ul>`}
         <h2>Potential members</h2>
-        ${this.candidates.length === 0 ? T`<p>Everyone on this Home Assistant instance is already a member.</p>` : T`<ul class="members">
-                ${this.candidates.map((e) => T`
+        ${this.candidates.length === 0 ? E`<p>Everyone on this Home Assistant instance is already a member.</p>` : E`<ul class="members">
+                ${this.candidates.map((e) => E`
                     <li>
                       <span class="who">${e.name}</span>
                       <button
@@ -3351,9 +4201,9 @@ var nt = [
     `;
 	}
 };
-W([I({ attribute: !1 })], Q.prototype, "ctx", void 0), W([L()], Q.prototype, "displayName", void 0), W([L()], Q.prototype, "colour", void 0), W([L()], Q.prototype, "shareIncome", void 0), W([L()], Q.prototype, "remindDays", void 0), W([L()], Q.prototype, "remindTime", void 0), W([L()], Q.prototype, "initialised", void 0), W([L()], Q.prototype, "saving", void 0), W([L()], Q.prototype, "saved", void 0), W([L()], Q.prototype, "error", void 0), W([L()], Q.prototype, "candidates", void 0), W([L()], Q.prototype, "fullMembers", void 0), W([L()], Q.prototype, "pendingToggle", void 0), W([L()], Q.prototype, "confirmingErase", void 0), Q = W([F("screen-settings")], Q);
+W([L({ attribute: !1 })], Q.prototype, "ctx", void 0), W([R()], Q.prototype, "displayName", void 0), W([R()], Q.prototype, "colour", void 0), W([R()], Q.prototype, "shareIncome", void 0), W([R()], Q.prototype, "remindDays", void 0), W([R()], Q.prototype, "remindTime", void 0), W([R()], Q.prototype, "initialised", void 0), W([R()], Q.prototype, "saving", void 0), W([R()], Q.prototype, "saved", void 0), W([R()], Q.prototype, "error", void 0), W([R()], Q.prototype, "candidates", void 0), W([R()], Q.prototype, "fullMembers", void 0), W([R()], Q.prototype, "pendingToggle", void 0), W([R()], Q.prototype, "confirmingErase", void 0), Q = W([I("screen-settings")], Q);
 // src/homepot-panel.ts
-var rt = {
+var ft = {
 	overview: "HomePot",
 	bills: "Bills",
 	"bill-edit": "Bill",
@@ -3361,7 +4211,7 @@ var rt = {
 	settings: "Settings",
 	goals: "Goals",
 	"not-found": "HomePot"
-}, it = [
+}, pt = [
 	{
 		screen: "overview",
 		label: "Overview",
@@ -3382,7 +4232,7 @@ var rt = {
 		label: "My money",
 		icon: "£"
 	}
-], $ = class extends P {
+], $ = class extends F {
 	constructor(...e) {
 		super(...e), this.hass = null, this.narrow = !1, this.route = null, this.store = null, this.currentPath = B("overview"), this.optionsOpen = !1, this.offline = !1, this.navStack = [], this.dialogStack = [], this.dialogClosers = /* @__PURE__ */ new Map(), this.onPopState = () => this.syncFromLocation(), this.onLocationChanged = () => this.syncFromLocation(), this.onOnline = () => {
 			this.offline = !1;
@@ -3591,14 +4441,14 @@ var rt = {
 		e !== this.currentPath && (this.currentPath = e, this.onNavigate());
 	}
 	onNavigate() {
-		let e = z(this.currentPath);
+		let e = Ae(this.currentPath);
 		this.store?.refreshForScreen(e.screen), this.requestUpdate();
 	}
 	navigate(e) {
 		e !== this.currentPath && (this.navStack.push(this.currentPath), this.currentPath = e, window.history.pushState(null, "", e), window.dispatchEvent(new CustomEvent("location-changed")), this.onNavigate());
 	}
 	goBack() {
-		this.navStack.length > 0 ? (this.navStack.pop(), window.history.back()) : this.navigate(je(z(this.currentPath)));
+		this.navStack.length > 0 ? (this.navStack.pop(), window.history.back()) : this.navigate(je(Ae(this.currentPath)));
 	}
 	openDialog(e, t) {
 		this.dialogStack.push(e), this.dialogClosers.set(e, t), window.history.pushState({ homepotDialog: e }, "", window.location.href);
@@ -3614,7 +4464,7 @@ var rt = {
 		}));
 	}
 	routeInfo() {
-		return z(this.currentPath);
+		return Ae(this.currentPath);
 	}
 	screenContext() {
 		return {
@@ -3625,16 +4475,16 @@ var rt = {
 		};
 	}
 	renderScreen(e) {
-		if (this.store === null) return T`<p role="status">Loading…</p>`;
+		if (this.store === null) return E`<p role="status">Loading…</p>`;
 		let t = this.screenContext();
 		switch (e.screen) {
-			case "bills": return T`<screen-bills .ctx=${t}></screen-bills>`;
-			case "bill-edit": return T`<screen-bill-edit .ctx=${t} .billId=${e.billId}></screen-bill-edit>`;
-			case "money": return T`<screen-my-money .ctx=${t}></screen-my-money>`;
-			case "settings": return T`<screen-settings .ctx=${t}></screen-settings>`;
-			case "overview":
-			case "goals": return T`<screen-placeholder .screen=${e.screen}></screen-placeholder>`;
-			case "not-found": return T`<p>
+			case "bills": return E`<screen-bills .ctx=${t}></screen-bills>`;
+			case "bill-edit": return E`<screen-bill-edit .ctx=${t} .billId=${e.billId}></screen-bill-edit>`;
+			case "money": return E`<screen-my-money .ctx=${t}></screen-my-money>`;
+			case "settings": return E`<screen-settings .ctx=${t}></screen-settings>`;
+			case "goals": return E`<screen-goals .ctx=${t}></screen-goals>`;
+			case "overview": return E`<screen-placeholder></screen-placeholder>`;
+			case "not-found": return E`<p>
           That page does not exist.
           <a
             href=${B("overview")}
@@ -3648,10 +4498,10 @@ var rt = {
 	}
 	render() {
 		let e = this.routeInfo();
-		return T`
+		return E`
       <div class="layout">
         <nav class="rail" aria-label="HomePot sections">
-          ${it.map((e) => this.renderNavButton(e))}
+          ${pt.map((e) => this.renderNavButton(e))}
           ${this.renderNavButton({
 			screen: "settings",
 			label: "Settings",
@@ -3660,9 +4510,9 @@ var rt = {
         </nav>
         <div class="column">
           <header>
-            ${this.narrow ? T`<button aria-label="Open menu" @click=${this.toggleMenu}>☰</button>` : ""}
-            ${e.screen === "bill-edit" ? T`<button aria-label="Back" @click=${() => this.goBack()}>←</button>` : ""}
-            <h1>${rt[e.screen]}</h1>
+            ${this.narrow ? E`<button aria-label="Open menu" @click=${this.toggleMenu}>☰</button>` : ""}
+            ${e.screen === "bill-edit" ? E`<button aria-label="Back" @click=${() => this.goBack()}>←</button>` : ""}
+            <h1>${ft[e.screen]}</h1>
             <div class="options">
               <button
                 aria-label="Options"
@@ -3673,7 +4523,7 @@ var rt = {
               >
                 ⋮
               </button>
-              ${this.optionsOpen ? T`<menu>
+              ${this.optionsOpen ? E`<menu>
                       <li>
                         <button
                           @click=${() => {
@@ -3696,7 +4546,7 @@ var rt = {
             </div>
           </header>
           <main>
-            ${this.offline ? T`<p class="banner" role="status">
+            ${this.offline ? E`<p class="banner" role="status">
                     You are offline — changes will fail until the connection is back.
                   </p>` : ""}
             ${this.renderScreen(e)}
@@ -3704,13 +4554,13 @@ var rt = {
         </div>
       </div>
       <nav class="bar" aria-label="HomePot sections">
-        ${it.map((e) => this.renderNavButton(e))}
+        ${pt.map((e) => this.renderNavButton(e))}
       </nav>
     `;
 	}
 	renderNavButton(e) {
 		let t = this.routeInfo(), n = t.screen === e.screen || e.screen === "bills" && t.screen === "bill-edit";
-		return T`
+		return E`
       <button
         aria-label=${e.label}
         aria-current=${n ? "page" : "false"}
@@ -3722,8 +4572,8 @@ var rt = {
     `;
 	}
 };
-W([I({ attribute: !1 })], $.prototype, "hass", void 0), W([I({
+W([L({ attribute: !1 })], $.prototype, "hass", void 0), W([L({
 	type: Boolean,
 	reflect: !0
-})], $.prototype, "narrow", void 0), W([I({ attribute: !1 })], $.prototype, "route", void 0), W([L()], $.prototype, "store", void 0), W([L()], $.prototype, "currentPath", void 0), W([L()], $.prototype, "optionsOpen", void 0), W([L()], $.prototype, "offline", void 0), $ = W([F("homepot-panel")], $);
+})], $.prototype, "narrow", void 0), W([L({ attribute: !1 })], $.prototype, "route", void 0), W([R()], $.prototype, "store", void 0), W([R()], $.prototype, "currentPath", void 0), W([R()], $.prototype, "optionsOpen", void 0), W([R()], $.prototype, "offline", void 0), $ = W([I("homepot-panel")], $);
 export { $ as HomePotPanel };

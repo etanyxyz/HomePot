@@ -2,9 +2,19 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import date
 
 from .models import GoalSuggestion
+
+
+def total_saved_pence(contribution_amounts: Iterable[int]) -> int:
+    """``saved = sum(contributions)`` (plan §4).
+
+    Withdrawals are negative contributions, so the sum can fall; the
+    projection maths clamps its own suggestions at zero regardless.
+    """
+    return sum(contribution_amounts)
 
 
 def months_until(target_year: int, target_month: int, today: date) -> int:

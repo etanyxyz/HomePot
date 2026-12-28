@@ -15,3 +15,15 @@ class ConflictError(Exception):
 
 class PaidError(Exception):
     """A bill with a paid share cannot be deleted, only ended (plan §4)."""
+
+
+class NotYoursError(Exception):
+    """A record exists but belongs to a different member (plan §4).
+
+    Used for contributions: only the contributor can delete their own,
+    so another member's attempt maps to ``forbidden`` (plan §3).
+    """
+
+    def __init__(self, record_id: str) -> None:
+        self.record_id = record_id
+        super().__init__(record_id)

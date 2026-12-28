@@ -1,4 +1,4 @@
-"""Service-layer tests: incomes, bills, entries (plan §3/§4 business rules).
+"""Service-layer tests: incomes, bills, entries, goals (plan §3/§4 rules).
 
 Pure store-document logic; no Home Assistant. Money is integer pence.
 """
@@ -9,9 +9,10 @@ from datetime import date
 
 import pytest
 
-from custom_components.homepot.services import ConflictError, PaidError
+from custom_components.homepot.services import ConflictError, NotYoursError, PaidError
 from custom_components.homepot.services import bills as bill_service
 from custom_components.homepot.services import entries as entry_service
+from custom_components.homepot.services import goals as goal_service
 from custom_components.homepot.services import incomes as income_service
 from custom_components.homepot.store import (
     MemberRecord,
@@ -26,6 +27,8 @@ def empty_data() -> StoreData:
         "incomes": {},
         "bills": {},
         "entries": {},
+        "goals": {},
+        "contributions": {},
         "settings": {"publish_sensors": False},
     }
 
@@ -526,3 +529,181 @@ def test_income_by_member_respects_consent() -> None:
     incomes = entry_service.income_by_member(data, ["m1", "m2"], date(2027, 6, 1))
     # m1 consented on: £3000/yr -> 25000/mo. m2 consented off -> 0.
     assert incomes == {"m1": 25000, "m2": 0}
+
+
+# --- goals: visibility, saved totals, contributions ------------------------
+
+
+def make_goal(
+    data: StoreData,
+    goal_id: str,
+    owner: str,
+    goal_type: str = "joint",
+    *,
+    target: int = 100000,
+    target_date: str = "2027-12-01",
+    archived: bool = False,
+) -> None:
+    data["goals"][goal_id] = {
+        "id": goal_id,
+        "type": goal_type,
+        "owner_id": owner,
+        "name": goal_id,
+        "target": target,
+        "target_date": target_date,
+        "planned_monthly": None,
+        "split": equal_split([owner]),
+        "archived": archived,
+        "revision": 1,
+    }
+
+
+def add_contribution(
+    data: StoreData,
+    contribution_id: str,
+    goal_id: str,
+    member_id: str,
+    amount: int,
+    on: str = "2027-03-01",
+) -> None:
+    data["contributions"][contribution_id] = {
+        "id": contribution_id,
+        "goal_id": goal_id,
+        "member_id": member_id,
+        "amount": amount,
+        "date": on,
+        "note": "",
+    }
+
+
+def test_list_goals_shows_joint_plus_own_personal() -> None:
+    """Plan §1: joint goals are household-wide; personal goals are private."""
+    data = empty_data()
+    add_member(data, "m1")
+    add_member(data, "m2")
+    make_goal(data, "joint1", "m1", "joint")
+    make_goal(data, "p1", "m1", "personal")
+    make_goal(data, "p2", "m2", "personal")
+
+    m1_view = {g["id"] for g in goal_service.list_goals(data, "m1")}
+    m2_view = {g["id"] for g in goal_service.list_goals(data, "m2")}
+
+    assert m1_view == {"joint1", "p1"}  # joint + own personal, not p2
+    assert m2_view == {"joint1", "p2"}
+
+
+def test_visible_goal_hides_other_members_personal() -> None:
+    """A personal goal of another member is unreachable, not just hidden."""
+    data = empty_data()
+    add_member(data, "m1")
+    add_member(data, "m2")
+    make_goal(data, "p1", "m1", "personal")
+    make_goal(data, "joint1", "m1", "joint")
+
+    # Own personal and any joint are visible.
+    assert goal_service.visible_goal(data, "p1", "m1")["id"] == "p1"
+    assert goal_service.visible_goal(data, "joint1", "m2")["id"] == "joint1"
+    # Another member's personal goal raises KeyError (-> not_found).
+    with pytest.raises(KeyError):
+        goal_service.visible_goal(data, "p1", "m2")
+
+
+def test_saved_sums_contributions_including_withdrawals() -> None:
+    """Plan §4: saved = sum(contributions); negatives withdraw."""
+    data = empty_data()
+    add_member(data, "m1")
+    make_goal(data, "g1", "m1", "personal")
+    add_contribution(data, "c1", "g1", "m1", 50000)
+    add_contribution(data, "c2", "g1", "m1", 25000)
+    add_contribution(data, "c3", "g1", "m1", -10000)
+
+    assert goal_service.saved_for(data, "g1") == 65000
+
+
+def test_create_personal_goal_forces_owner_only_split() -> None:
+    data = empty_data()
+    add_member(data, "m1")
+    add_member(data, "m2")
+    goal = goal_service.create_goal(
+        data,
+        "m1",
+        "personal",
+        "Holiday",
+        100000,
+        date(2027, 12, 1),
+        None,
+        equal_split(["m1", "m2"]),
+    )
+    # The caller's split is overridden: a personal goal belongs to its owner.
+    assert goal["split"] == equal_split(["m1"])
+    assert goal["owner_id"] == "m1"
+    assert goal["revision"] == 1
+
+
+def test_update_goal_bumps_revision_and_conflicts_on_stale() -> None:
+    data = empty_data()
+    add_member(data, "m1")
+    make_goal(data, "g1", "m1", "personal")
+    updated = goal_service.update_goal(data, "g1", "m1", {"name": "New"}, 1)
+    assert updated["name"] == "New"
+    assert updated["revision"] == 2
+    with pytest.raises(ConflictError):
+        goal_service.update_goal(data, "g1", "m1", {"name": "X"}, 1)
+
+
+def test_archive_goal_sets_flag_and_keeps_history() -> None:
+    data = empty_data()
+    add_member(data, "m1")
+    make_goal(data, "g1", "m1", "personal")
+    add_contribution(data, "c1", "g1", "m1", 5000)
+    archived = goal_service.archive_goal(data, "g1", "m1")
+    assert archived["archived"] is True
+    # The contribution survives archiving.
+    assert goal_service.saved_for(data, "g1") == 5000
+
+
+def test_delete_goal_removes_its_contributions() -> None:
+    data = empty_data()
+    add_member(data, "m1")
+    make_goal(data, "g1", "m1", "personal")
+    make_goal(data, "g2", "m1", "personal")
+    add_contribution(data, "c1", "g1", "m1", 5000)
+    add_contribution(data, "c2", "g2", "m1", 7000)
+    goal_service.delete_goal(data, "g1")
+    assert "g1" not in data["goals"]
+    assert "c1" not in data["contributions"]
+    assert "c2" in data["contributions"]  # the other goal is untouched
+
+
+def test_delete_contribution_only_by_contributor() -> None:
+    """Plan §4: only the contributor can delete their own contribution."""
+    data = empty_data()
+    add_member(data, "m1")
+    add_member(data, "m2")
+    make_goal(data, "g1", "m1", "joint")
+    add_contribution(data, "c1", "g1", "m1", 5000)
+    # m2 cannot delete m1's contribution.
+    with pytest.raises(NotYoursError):
+        goal_service.delete_contribution(data, "c1", "m2")
+    assert "c1" in data["contributions"]
+    # m1 can.
+    goal_service.delete_contribution(data, "c1", "m1")
+    assert "c1" not in data["contributions"]
+
+
+def test_erase_member_goals_drops_personal_keeps_joint_contributions() -> None:
+    """Erasing a member removes their personal goals but joint history stays."""
+    data = empty_data()
+    add_member(data, "m1")
+    add_member(data, "m2")
+    make_goal(data, "p1", "m1", "personal")
+    make_goal(data, "joint1", "m2", "joint")
+    add_contribution(data, "c1", "p1", "m1", 5000)
+    add_contribution(data, "c2", "joint1", "m1", 3000)
+
+    goal_service.erase_member_goals(data, "m1")
+
+    assert "p1" not in data["goals"]  # personal goal gone
+    assert "c1" not in data["contributions"]  # its contributions gone
+    assert "joint1" in data["goals"]  # joint goal stays
+    assert "c2" in data["contributions"]  # joint contribution history stays

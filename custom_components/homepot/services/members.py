@@ -12,6 +12,7 @@ import uuid
 from typing import TYPE_CHECKING, Any, Final, cast
 
 from ..store import COLOR_PALETTE, MemberRecord, StoreData
+from . import goals as goal_service
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -87,12 +88,14 @@ def set_active(data: StoreData, user: auth_models.User, active: bool) -> MemberR
 
 
 def erase_member(data: StoreData, member_id: str) -> MemberRecord:
-    """Remove a member and their profile.
+    """Remove a member and their profile and private data.
 
-    Income, bills and goal data owned by the member are erased in the
-    phases that add them; history keeps the member's past shares
-    (plan §4).
+    Income is private and goes with the member; bills, entries and
+    joint-goal contributions are household history and stay (plan §4).
+    Personal goals are private to the member, so they — and their
+    contributions — are erased here.
     """
+    goal_service.erase_member_goals(data, member_id)
     return data["members"].pop(member_id)
 
 

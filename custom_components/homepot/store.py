@@ -21,10 +21,11 @@ from homeassistant.helpers.storage import Store
 from .const import DOMAIN
 
 #: Storage file key and schema versions (plan §3 data model).
-#: Minor 2 added the incomes, bills and entries collections (plan phase 4).
+#: Minor 2 added the incomes, bills and entries collections (plan phase 4);
+#: minor 3 added the goals and contributions collections (plan phase 6).
 STORE_KEY: Final = "homepot"
 STORE_VERSION: Final = 1
-STORE_MINOR_VERSION: Final = 2
+STORE_MINOR_VERSION: Final = 3
 
 
 class MemberRecord(TypedDict):
@@ -111,6 +112,42 @@ class EntryRecord(TypedDict):
     overridden: bool
 
 
+class GoalRecord(TypedDict):
+    """A savings goal, personal or joint (plan §3 data model).
+
+    Personal goals are private to their owner — including against HA
+    admins (plan §1 rule 1). Joint goals are visible to every active
+    member. ``target_date`` is the first day of the target month; the
+    projection maths uses its year and month (plan §4).
+    """
+
+    id: str
+    type: str  # "personal" | "joint"
+    owner_id: str
+    name: str
+    target: int
+    target_date: str
+    planned_monthly: int | None
+    split: SplitRecord
+    archived: bool
+    revision: int
+
+
+class ContributionRecord(TypedDict):
+    """One money movement on a goal (plan §3 data model).
+
+    ``amount`` is negative for a withdrawal. Only the contributor can
+    delete their own contribution (plan §4).
+    """
+
+    id: str
+    goal_id: str
+    member_id: str
+    amount: int
+    date: str
+    note: str
+
+
 class StoreData(TypedDict):
     """The whole HomePot store document."""
 
@@ -118,6 +155,8 @@ class StoreData(TypedDict):
     incomes: dict[str, IncomeRecord]
     bills: dict[str, BillRecord]
     entries: dict[str, EntryRecord]
+    goals: dict[str, GoalRecord]
+    contributions: dict[str, ContributionRecord]
     settings: SettingsRecord
 
 
@@ -152,6 +191,8 @@ def initial_data() -> StoreData:
         "incomes": {},
         "bills": {},
         "entries": {},
+        "goals": {},
+        "contributions": {},
         "settings": {"publish_sensors": False},
     }
 
@@ -167,6 +208,8 @@ def _ensure_schema(data: Mapping[str, Any]) -> dict[str, Any]:
     filled.setdefault("incomes", {})
     filled.setdefault("bills", {})
     filled.setdefault("entries", {})
+    filled.setdefault("goals", {})
+    filled.setdefault("contributions", {})
     filled.setdefault("settings", {"publish_sensors": False})
     return filled
 
@@ -177,16 +220,34 @@ async def async_migrate(
     """Migrate stored data to the current schema.
 
     Only known sources are migrated; anything else raises, so HomePot
-    never guesses at data it does not understand (plan §3). Minor 2 added
-    the incomes, bills and entries collections (plan phase 4).
+    never guesses at data it does not understand (plan §3). Minor 2
+    added the incomes, bills and entries collections (plan phase 4);
+    minor 3 added goals and contributions (plan phase 6). Both are
+    additive, so the same fill-in-missing-collections pass serves.
     """
     if (old_version, old_minor_version) == (STORE_VERSION, STORE_MINOR_VERSION):
         return data
-    if (old_version, old_minor_version) == (1, 1):
+    if (old_version, old_minor_version) in ((1, 1), (1, 2)):
         return _ensure_schema(data)
     raise NotImplementedError(
         f"HomePot storage {old_version}.{old_minor_version} cannot be migrated"
     )
+
+
+class _HomePotStore(Store[StoreData]):
+    """HA's Store wired to HomePot's migration function (plan §3).
+
+    HA calls ``_async_migrate_func`` during ``async_load`` when the
+    stored versions differ; without this override the base class raises
+    ``NotImplementedError`` and HA keeps the *old* data while stamping
+    the new envelope — a file that claims a schema it does not have.
+    """
+
+    async def _async_migrate_func(
+        self, old_major_version: int, old_minor_version: int, old_data: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Delegate to the module-level migration function."""
+        return await async_migrate(old_major_version, old_minor_version, old_data)
 
 
 async def async_setup_data(hass: HomeAssistant) -> HomePotRuntime:
@@ -195,7 +256,7 @@ async def async_setup_data(hass: HomeAssistant) -> HomePotRuntime:
     Raises on unrecoverable load or migration failure after filing a
     repair issue, so a broken store never turns into silent data loss.
     """
-    store: Store[StoreData] = Store(
+    store: Store[StoreData] = _HomePotStore(
         hass,
         STORE_VERSION,
         STORE_KEY,

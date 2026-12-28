@@ -21,6 +21,7 @@ import { HomePotStore } from "./store";
 // Side-effect imports register the screen elements.
 import "./screens/bills";
 import "./screens/bill-edit";
+import "./screens/goals";
 import "./screens/my-money";
 import "./screens/placeholder";
 import "./screens/settings";
@@ -420,9 +421,10 @@ export class HomePotPanel extends LitElement {
         return html`<screen-my-money .ctx=${ctx}></screen-my-money>`;
       case "settings":
         return html`<screen-settings .ctx=${ctx}></screen-settings>`;
-      case "overview":
       case "goals":
-        return html`<screen-placeholder .screen=${route.screen}></screen-placeholder>`;
+        return html`<screen-goals .ctx=${ctx}></screen-goals>`;
+      case "overview":
+        return html`<screen-placeholder></screen-placeholder>`;
       case "not-found":
         return html`<p>
           That page does not exist.

@@ -11,7 +11,9 @@ import type {
   ApiErrorCode,
   Bill,
   Candidate,
+  Contribution,
   Entry,
+  Goal,
   Income,
   RosterMember,
   SessionInfo,
@@ -226,5 +228,66 @@ export class HomePotApi {
 
   skipEntry(entryId: string): Promise<{ entry: Entry }> {
     return this.call("homepot/entries/skip", { entry_id: entryId });
+  }
+
+  // --- Goals ----------------------------------------------------------------
+
+  goalsList(): Promise<{ goals: Goal[]; contributions: Contribution[] }> {
+    return this.call("homepot/goals/list");
+  }
+
+  /**
+   * Create a goal. The wire field is ``goal_type``: the message
+   * envelope's own ``type`` key carries the command name, so the two
+   * cannot share it. The response (and the stored record) uses
+   * ``type``.
+   */
+  goalCreate(goal: {
+    goal_type: Goal["type"];
+    name: string;
+    target: number;
+    target_date: string;
+    planned_monthly?: number | null;
+    split?: Split;
+  }): Promise<{ goal: Goal }> {
+    return this.call("homepot/goals/create", goal);
+  }
+
+  goalUpdate(
+    goalId: string,
+    revision: number,
+    updates: Record<string, unknown>,
+  ): Promise<{ goal: Goal }> {
+    return this.call("homepot/goals/update", { goal_id: goalId, revision, ...updates });
+  }
+
+  goalArchive(goalId: string): Promise<{ goal: Goal }> {
+    return this.call("homepot/goals/archive", { goal_id: goalId });
+  }
+
+  goalDelete(goalId: string): Promise<{ deleted: boolean }> {
+    return this.call("homepot/goals/delete", { goal_id: goalId });
+  }
+
+  /** A negative ``amount`` withdraws (plan §3). */
+  contributionAdd(
+    goalId: string,
+    amount: number,
+    date?: string,
+    note?: string,
+  ): Promise<{ contribution: Contribution }> {
+    return this.call("homepot/goals/contributions/add", {
+      goal_id: goalId,
+      amount,
+      ...(date === undefined ? {} : { date }),
+      ...(note === undefined ? {} : { note }),
+    });
+  }
+
+  /** Only the contributor may delete their own contribution. */
+  contributionDelete(contributionId: string): Promise<{ deleted: boolean }> {
+    return this.call("homepot/goals/contributions/delete", {
+      contribution_id: contributionId,
+    });
   }
 }

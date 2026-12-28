@@ -11,10 +11,10 @@ from typing import Final
 
 from homeassistant.core import HomeAssistant
 
-from . import bills, entries, incomes, members, profile, session
+from . import bills, entries, goals, incomes, members, profile, session
 
 #: Command modules registered with the WebSocket API.
-MODULES: Final = (session, members, profile, incomes, bills, entries)
+MODULES: Final = (session, members, profile, incomes, bills, entries, goals)
 
 
 def register_api(hass: HomeAssistant) -> None:

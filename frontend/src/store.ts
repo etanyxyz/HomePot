@@ -8,7 +8,7 @@
  */
 
 import { HomePotApi, type PanelHass } from "./api";
-import type { Bill, Entry, Income, RosterMember, SessionInfo } from "./types";
+import type { Bill, Contribution, Entry, Goal, Income, RosterMember, SessionInfo } from "./types";
 
 /** What the store knows right now. */
 export interface HomePotState {
@@ -19,6 +19,9 @@ export interface HomePotState {
   incomes: Income[];
   /** Entries for the currently viewed month. */
   entries: Entry[];
+  /** Visible goals (joint + own personal) and their contributions. */
+  goals: Goal[];
+  contributions: Contribution[];
   month: { year: number; month: number };
   loading: boolean;
   /** Set when a load failed; screens show it with a retry. */
@@ -40,6 +43,8 @@ export class HomePotStore {
     bills: [],
     incomes: [],
     entries: [],
+    goals: [],
+    contributions: [],
     month: currentMonth(),
     loading: true,
     error: null,
@@ -95,8 +100,8 @@ export class HomePotStore {
   /**
    * Refetch after a change event or navigation. ``area`` is the
    * subscription's area name ("members", "bills", "incomes",
-   * "entries") or "all". Private data only ever arrives from the
-   * caller's own commands, never from these public listings.
+   * "entries", "goals") or "all". Private data only ever arrives from
+   * the caller's own commands, never from these public listings.
    */
   async refresh(area: string): Promise<void> {
     const seq = ++this.loadSeq;
@@ -107,10 +112,12 @@ export class HomePotStore {
         return; // a newer refresh superseded this one
       }
       const changes: Partial<HomePotState> = { session };
-      const wantsRoster = area === "all" || area === "members" || area === "bills";
+      const wantsRoster =
+        area === "all" || area === "members" || area === "bills" || area === "goals";
       const wantsBills = area === "all" || area === "bills";
       const wantsEntries =
         area === "all" || area === "bills" || area === "entries" || area === "incomes";
+      const wantsGoals = area === "all" || area === "goals";
       if (wantsRoster || wantsBills) {
         const roster = await this.api.roster();
         if (seq !== this.loadSeq) {
@@ -138,6 +145,14 @@ export class HomePotStore {
           return;
         }
         changes.entries = month.entries;
+      }
+      if (wantsGoals) {
+        const goals = await this.api.goalsList();
+        if (seq !== this.loadSeq) {
+          return;
+        }
+        changes.goals = goals.goals;
+        changes.contributions = goals.contributions;
       }
       this.patch({ ...changes, loading: false });
     } catch (err) {
@@ -179,6 +194,8 @@ export class HomePotStore {
         return this.refresh("bills");
       case "money":
         return this.refresh("incomes");
+      case "goals":
+        return this.refresh("goals");
       case "settings":
         return this.refresh("members");
       default:
