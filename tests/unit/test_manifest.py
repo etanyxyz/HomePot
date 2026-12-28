@@ -54,6 +54,14 @@ def test_manifest_has_required_keys() -> None:
         assert dependency in manifest["dependencies"]
 
 
+def test_manifest_keys_sorted() -> None:
+    """hassfest requires: domain, name, then alphabetical order."""
+    manifest = _load_json(COMPONENT / "manifest.json")
+    keys = list(manifest)
+    assert keys[:2] == ["domain", "name"]
+    assert keys[2:] == sorted(keys[2:]), f"manifest keys unsorted: {keys}"
+
+
 def test_hacs_json_names_project() -> None:
     """hacs.json matches the plan §3 minimum."""
     hacs = _load_json(ROOT / "hacs.json")
