@@ -162,3 +162,12 @@ check). All four test users logged in through the supported login flow
 
 Note: this journey mutates sandbox state (alex and sam are now members;
 guest remains a non-member) — the intended steady state for Phase 4.
+
+### CI (commit `7a74bef`)
+
+- `Test`: **success** (ruff, format, mypy, pytest + 64 tests, eslint, prettier,
+  tsc, vitest, www-build-diff). `Validate`: **success** (hassfest + HACS — the
+  owner set the repo description/topics, unblocking the HACS check).
+- A stray `www/.gitkeep` (resurfaced from the VM build tree during the
+  format copy-back) re-triggered the phase-0 www-build-diff failure on
+  `6f6e369`; removed in `7a74bef`, after which CI is fully green.

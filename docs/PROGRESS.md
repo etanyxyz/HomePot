@@ -6,7 +6,7 @@ Never record tokens, passwords or secret URLs here (plan rule 2).
 
 ---
 
-## Phase 0 — Foundations (in progress; session of 2026-12-28)
+## Phase 0 — Foundations (done 2026-12-28)
 
 ### Sandbox instance identity (confirmed — plan Phase 0 check 1)
 
@@ -115,8 +115,9 @@ The owner chose "run ha-mcp on the sandbox"; everything below follows from that 
       screenshots in `docs/screenshots/`
 - [x] **Exit test part 2: CI green** — `Test` workflow fully green (ruff, format, mypy,
       pytest, eslint, prettier, tsc, vitest, www-build-diff). `Validate`: **hassfest
-      green**; the HACS check fails only on the repo-level description/topics that
-      only the owner can set (PAT gets 403) — pending owner action, not a code issue.
+      green**; the HACS check was blocked only on the repo-level description/topics
+      (PAT gets 403). **Resolved 2026-12-28:** the owner set the description and
+      topics in the GitHub UI, and `Validate` (hassfest + HACS) is now fully green.
 
 ## Phase 2 — Domain maths (done 2026-12-28)
 
@@ -239,9 +240,9 @@ The owner chose "run ha-mcp on the sandbox"; everything below follows from that 
 
 ### Pending owner items (non-blocking)
 
-- Repo metadata: the PAT in `~/.git-credentials` lacks the scope to set the repo
-  description/topics via the API (403). Owner can set in the GitHub UI:
-  description + topics `home-assistant`, `finance`, `budget` (Issues already on).
+- ~~Repo metadata~~ — **resolved 2026-12-28**: the owner set the repo description
+  ("Personal finance tracker for your home, through Home Assistant") and topics in
+  the GitHub UI; the HACS validation check now passes and `Validate` is green.
 
 ### Owner actions needed
 
