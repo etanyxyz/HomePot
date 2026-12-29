@@ -78,24 +78,60 @@ describe("donutLayout", () => {
 
 describe("potLayerGeometry", () => {
   const interior = { x: 0, y: 0, width: 100, height: 200 };
+  const corners = (path: string): number => (path.match(/Q/g) ?? []).length;
 
   it("is empty when there is nothing to show", () => {
     expect(potLayerGeometry([], interior)).toEqual([]);
     expect(potLayerGeometry([{ total: 0 }], interior)).toEqual([]);
   });
 
-  it("stacks bottom-up in list order with proportional heights", () => {
+  it("stacks bottom-up with proportional heights and a gap between bands", () => {
     const layers = potLayerGeometry([{ total: 60 }, { total: 40 }], interior);
     expect(layers).toHaveLength(2);
-    // First (biggest) layer sits at the bottom of the jar.
-    expect(at(layers, 0)).toEqual({ y: 80, height: 120, total: 60 });
-    expect(at(layers, 1)).toEqual({ y: 0, height: 80, total: 40 });
+    // Interior height 200 less one 3-unit gap: 197 split 60:40.
+    expect(layers[0]?.y).toBeCloseTo(200 - 118.2, 5);
+    expect(layers[0]?.height).toBeCloseTo(118.2, 5);
+    expect(layers[0]?.total).toBe(60);
+    expect(layers[1]?.y).toBeCloseTo(0, 5);
+    expect(layers[1]?.height).toBeCloseTo(78.8, 5);
+    // The gap sits between the bottom band and the one above it.
+    const gap = (layers[0]?.y ?? 0) - ((layers[1]?.y ?? 0) + (layers[1]?.height ?? 0));
+    expect(gap).toBeCloseTo(3, 5);
   });
 
-  it("drops zero-total layers", () => {
+  it("rounds the lowest band's bottom corners and the top band's top", () => {
+    const layers = potLayerGeometry([{ total: 60 }, { total: 40 }], interior);
+    // Bottom band: two rounded bottom corners, square top.
+    expect(corners(at(layers, 0).path)).toBe(2);
+    // Top band: two rounded top corners, square bottom.
+    expect(corners(at(layers, 1).path)).toBe(2);
+    // A single band gets both.
+    const single = potLayerGeometry([{ total: 100 }], interior);
+    expect(corners(at(single, 0).path)).toBe(4);
+    // The bevel strips carry the same corners as their band.
+    expect(corners(at(layers, 0).highlightPath)).toBe(0);
+    expect(corners(at(layers, 0).shadePath)).toBe(2);
+    expect(corners(at(layers, 1).highlightPath)).toBe(2);
+    expect(corners(at(layers, 1).shadePath)).toBe(0);
+  });
+
+  it("keeps a tiny category visible with a minimum band height", () => {
+    const layers = potLayerGeometry([{ total: 9999 }, { total: 1 }], interior);
+    expect(layers).toHaveLength(2);
+    // The 1-in-10000 band would be a fraction of a unit; it gets the
+    // 6-unit minimum and the big band takes the rest (197 - 6 = 191).
+    expect(layers[1]?.height).toBeCloseTo(6, 5);
+    expect(layers[0]?.height).toBeCloseTo(191, 5);
+    expect(layers[1]?.y).toBeCloseTo(0, 5);
+    expect(layers[0]?.y).toBeCloseTo(9, 5);
+  });
+
+  it("drops zero-total layers and fills the interior for one band", () => {
     const layers = potLayerGeometry([{ total: 100 }, { total: 0 }], interior);
     expect(layers).toHaveLength(1);
-    expect(at(layers, 0)).toEqual({ y: 0, height: 200, total: 100 });
+    expect(at(layers, 0).y).toBe(0);
+    expect(at(layers, 0).height).toBe(200);
+    expect(at(layers, 0).total).toBe(100);
   });
 });
 

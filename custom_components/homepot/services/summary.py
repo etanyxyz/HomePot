@@ -109,23 +109,31 @@ def _goal_planned_share(
 # --- summary/household ---------------------------------------------------------
 
 
-def household_pot(data: StoreData, year: int, month: int) -> dict[str, Any]:
+def household_pot(
+    data: StoreData, year: int, month: int, member_id: str
+) -> dict[str, Any]:
     """The Overview pot: this month's bill totals by category, plus review.
 
     ``total`` is the grand total of every bill due in the month (each
-    entry's shares sum to the bill's amount). Payment state is not
-    tracked (feedback round 2).
+    entry's shares sum to the bill's amount); ``share`` is ``member_id``'s
+    own share of it — per category and in total, for the pot's table
+    view. Payment state is not tracked (feedback round 2).
     """
-    categories: dict[str, int] = {}
+    categories: dict[str, dict[str, int]] = {}
     total = 0
+    share = 0
     for entry in entry_service.month_entries(data, year, month):
         owed = sum(entry["shares"].values())
-        categories[entry["category"]] = categories.get(entry["category"], 0) + owed
+        mine = entry["shares"].get(member_id, 0)
+        slot = categories.setdefault(entry["category"], {"total": 0, "share": 0})
+        slot["total"] += owed
+        slot["share"] += mine
         total += owed
+        share += mine
     rows = [
-        {"category": category, "total": amount}
-        for category, amount in sorted(
-            categories.items(), key=lambda item: (-item[1], item[0])
+        {"category": category, **amounts}
+        for category, amounts in sorted(
+            categories.items(), key=lambda item: (-item[1]["total"], item[0])
         )
     ]
     needs_review = sorted(
@@ -141,6 +149,7 @@ def household_pot(data: StoreData, year: int, month: int) -> dict[str, Any]:
         "month": month,
         "categories": rows,
         "total": total,
+        "share": share,
         "needs_review": needs_review,
     }
 

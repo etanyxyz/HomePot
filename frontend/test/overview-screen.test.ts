@@ -45,8 +45,9 @@ function pot(overrides: Partial<HouseholdPot> = {}): HouseholdPot {
   return {
     year: 2027,
     month: 3,
-    categories: [{ category: "housing", total: 100_000 }],
+    categories: [{ category: "housing", total: 100_000, share: 50_000 }],
     total: 100_000,
+    share: 50_000,
     needs_review: [],
     ...overrides,
   };
@@ -158,7 +159,7 @@ describe("overview screen", () => {
     expect(text(off)).toContain("turned off");
   });
 
-  it("shows the pot's grand total for the month", async () => {
+  it("shows the pot's grand total for the month with a legend row", async () => {
     const el = await screen((s) => {
       s.state.pot = pot();
     });
@@ -167,16 +168,31 @@ describe("overview screen", () => {
     expect(content).toContain("£1,000.00");
     expect(content).toContain("total bills this month");
     expect(tag(el, "hp-pot")).not.toBeNull();
-    // The table lists categories and totals only — no paid state.
+    // The legend row lists each category with its amount.
+    const legend = el.shadowRoot!.querySelector(".pot-legend");
+    expect(legend?.textContent).toContain("housing");
+    expect(legend?.textContent).toContain("£1,000.00");
+    // The table view lists categories, totals and the member's own share,
+    // with a total row — no paid state.
     const table = el.shadowRoot!.querySelector("details table");
-    expect(table?.querySelectorAll("thead th")).toHaveLength(2);
-    expect(table?.textContent).toContain("housing");
+    const heads = [...(table?.querySelectorAll("thead th") ?? [])].map((th) =>
+      (th.textContent ?? "").trim(),
+    );
+    expect(heads).toEqual(["Category", "Total", "Your share"]);
+    const cells = [...(table?.querySelectorAll("tbody td") ?? [])].map((td) =>
+      (td.textContent ?? "").trim(),
+    );
+    expect(cells).toEqual(["housing", "£1,000.00", "£500.00"]);
+    const foot = [...(table?.querySelectorAll("tfoot th, tfoot td") ?? [])].map((c) =>
+      (c.textContent ?? "").trim(),
+    );
+    expect(foot).toEqual(["Total", "£1,000.00", "£500.00"]);
     expect(content).not.toContain("paid");
   });
 
   it("offers the next action when there are no bills this month", async () => {
     const el = await screen((s) => {
-      s.state.pot = pot({ categories: [], total: 0 });
+      s.state.pot = pot({ categories: [], total: 0, share: 0 });
     });
     expect(text(el)).toContain("No bills this month.");
     expect(tag(el, "button")?.textContent).toContain("Add a bill");

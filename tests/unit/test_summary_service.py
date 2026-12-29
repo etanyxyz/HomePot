@@ -100,7 +100,8 @@ def sync(data: StoreData) -> None:
 
 
 def test_household_pot_sums_month_totals_by_category() -> None:
-    """The pot is the month's grand total of bills, by category."""
+    """The pot is the month's grand total of bills by category, plus the
+    caller's own share of each."""
     data = empty_data()
     add_member(data, "m1")
     add_member(data, "m2")
@@ -108,13 +109,14 @@ def test_household_pot_sums_month_totals_by_category() -> None:
     add_bill(data, "power", category="utility", amount=20000)
     sync(data)
 
-    pot = summary_service.household_pot(data, 2027, 3)
+    pot = summary_service.household_pot(data, 2027, 3, "m1")
 
     assert pot["categories"] == [
-        {"category": "housing", "total": 100000},
-        {"category": "utility", "total": 20000},
+        {"category": "housing", "total": 100000, "share": 50000},
+        {"category": "utility", "total": 20000, "share": 10000},
     ]
     assert pot["total"] == 120000
+    assert pot["share"] == 60000
     assert pot["needs_review"] == []
     assert (pot["year"], pot["month"]) == (2027, 3)
 
@@ -122,6 +124,7 @@ def test_household_pot_sums_month_totals_by_category() -> None:
 def test_household_pot_lists_review() -> None:
     data = empty_data()
     add_member(data, "m1")
+    add_member(data, "m2")
     add_bill(data, "a", category="zeta", amount=30000)
     add_bill(data, "b", category="alpha", amount=50000)
     add_bill(data, "c", category="alpha", amount=10000)
@@ -129,26 +132,28 @@ def test_household_pot_lists_review() -> None:
     data["bills"]["b"]["needs_review"] = True
     data["bills"]["a"]["needs_review"] = True
 
-    pot = summary_service.household_pot(data, 2027, 3)
+    pot = summary_service.household_pot(data, 2027, 3, "m1")
 
     # Categories sort by total desc; needs review lists bills by name.
     assert pot["categories"] == [
-        {"category": "alpha", "total": 60000},
-        {"category": "zeta", "total": 30000},
+        {"category": "alpha", "total": 60000, "share": 30000},
+        {"category": "zeta", "total": 30000, "share": 15000},
     ]
     assert pot["total"] == 90000
+    assert pot["share"] == 45000
     assert [row["name"] for row in pot["needs_review"]] == ["a", "b"]
 
 
 def test_household_pot_empty_month() -> None:
     data = empty_data()
     add_member(data, "m1")
-    pot = summary_service.household_pot(data, 2027, 3)
+    pot = summary_service.household_pot(data, 2027, 3, "m1")
     assert pot == {
         "year": 2027,
         "month": 3,
         "categories": [],
         "total": 0,
+        "share": 0,
         "needs_review": [],
     }
 

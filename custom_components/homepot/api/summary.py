@@ -2,11 +2,11 @@
 
 Three read-only figures feeding the Overview and My money screens:
 
-- ``summary/household`` — the pot: this month's category totals with
-  and their grand total, plus the bills flagged "Needs review".
-  Household-level;
-  entries are visible to every active member, and the pot carries no
-  private data (plan §5).
+- ``summary/household`` — the pot: this month's category totals and
+  their grand total, the caller's own share per category and in total
+  (for the pot's table view), plus the bills flagged "Needs review".
+  Household-level; entries are visible to every active member, and the
+  pot carries no private data (plan §5).
 - ``summary/me`` — the caller's own left-over figures (plan §4). Own
   view only: the income figures are the caller's own records.
 - ``summary/trends`` — the last twelve months of bill totals per
@@ -56,11 +56,11 @@ def _resolve_month(msg: dict[str, Any], now: date) -> tuple[int, int]:
 async def summary_household(
     hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> dict[str, Any]:
-    """The pot for one month (default: this month)."""
+    """The pot for one month (default: this month), with the caller's share."""
     runtime = require_runtime(hass)
-    require_active_member(hass, connection)
+    member = require_active_member(hass, connection)
     year, month = _resolve_month(msg, today(hass))
-    return summary_service.household_pot(runtime.data, year, month)
+    return summary_service.household_pot(runtime.data, year, month, member["id"])
 
 
 @api_command({"type": "homepot/summary/me"})

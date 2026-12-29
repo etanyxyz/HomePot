@@ -41,7 +41,8 @@ All screenshots use made-up test data from a sandbox instance.
   for proportional splits and the private "left over" figures.
 - **Goals** — joint goals with progress rings and monthly suggestions, or
   personal goals nobody else can see. Contributions, withdrawals, archive.
-- **Charts** — a pot jar showing this month's grand total of bills, a
+- **Charts** — a glass pot jar showing this month's grand total of bills
+  by category (with your own share in the table view), a
   category donut, twelve-month trends and an income Sankey that follows the
   Budget's Monthly/Yearly switch, each with a table alternative; light and
   dark themes.

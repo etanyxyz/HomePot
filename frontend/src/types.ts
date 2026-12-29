@@ -148,6 +148,8 @@ export interface Contribution {
 export interface PotCategory {
   category: string;
   total: number;
+  /** The caller's own share of the category's total (pence). */
+  share: number;
 }
 
 /** A bill flagged "Needs review" (plan §4: income-split fallback). */
@@ -157,12 +159,14 @@ export interface ReviewBill {
 }
 
 /** The Overview pot for one month (summary/household): the month's
- * grand total of bills, by category. */
+ * grand total of bills by category, plus the caller's own share. */
 export interface HouseholdPot {
   year: number;
   month: number;
   categories: PotCategory[];
   total: number;
+  /** The caller's own share of the month's grand total (pence). */
+  share: number;
   needs_review: ReviewBill[];
 }
 

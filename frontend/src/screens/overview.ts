@@ -69,17 +69,42 @@ export class ScreenOverview extends LitElement {
     }
     .pot-figure {
       text-align: center;
-      margin: 8px 0 0;
+      margin: 10px 0 0;
     }
     .pot-figure .big {
-      font-size: 1.5rem;
+      font-size: 2rem;
       font-weight: 600;
+      line-height: 1.15;
       font-variant-numeric: tabular-nums;
     }
     .pot-figure .sub {
+      display: block;
       font-size: 0.875rem;
       opacity: 0.8;
       margin-top: 2px;
+    }
+    .pot-legend {
+      list-style: none;
+      margin: 10px 0 0;
+      padding: 0;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px 16px;
+      font-size: 0.8125rem;
+    }
+    .pot-legend .swatch {
+      display: inline-block;
+      width: 11px;
+      height: 11px;
+      border-radius: 3px;
+      margin-right: 6px;
+      vertical-align: -1px;
+    }
+    .pot-legend .amount {
+      margin-left: 6px;
+      font-variant-numeric: tabular-nums;
+      opacity: 0.8;
     }
     ul {
       list-style: none;
@@ -192,6 +217,11 @@ export class ScreenOverview extends LitElement {
     td.num,
     th.num {
       text-align: right;
+    }
+    tfoot th,
+    tfoot td {
+      font-weight: 600;
+      border-bottom: none;
     }
     .empty {
       text-align: center;
@@ -315,32 +345,56 @@ export class ScreenOverview extends LitElement {
               <section class="card" aria-label="The pot">
                 <h2>The pot — ${monthLabel}</h2>
                 <hp-pot .categories=${categories} .total=${pot?.total ?? 0}></hp-pot>
-                <p class="pot-figure">
-                  <span class="big">${formatMoney(pot?.total ?? 0)}</span>
-                  <span class="sub">total bills this month</span>
-                </p>
                 ${
                   pot !== null && pot.total > 0
-                    ? html`<details>
-                        <summary>Table view</summary>
-                        <table>
-                          <thead>
-                            <tr>
-                              <th scope="col">Category</th>
-                              <th scope="col" class="num">Total</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            ${pot.categories.map(
-                              (row) =>
-                                html`<tr>
-                                  <td>${row.category}</td>
-                                  <td class="num">${formatMoney(row.total)}</td>
-                                </tr>`,
-                            )}
-                          </tbody>
-                        </table>
-                      </details>`
+                    ? html`<p class="pot-figure">
+                          <span class="big">${formatMoney(pot.total)}</span>
+                          <span class="sub">total bills this month</span>
+                        </p>
+                        <ul class="pot-legend">
+                          ${pot.categories.map(
+                            (row) => html`
+                              <li>
+                                <span
+                                  class="swatch"
+                                  style="background:${categoryColor(row.category)}"
+                                ></span>
+                                <span>${row.category}</span>
+                                <span class="amount">${formatMoney(row.total)}</span>
+                              </li>
+                            `,
+                          )}
+                        </ul>
+                        <details>
+                          <summary>Table view</summary>
+                          <table>
+                            <thead>
+                              <tr>
+                                <th scope="col">Category</th>
+                                <th scope="col" class="num">Total</th>
+                                <th scope="col" class="num">Your share</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              ${pot.categories.map(
+                                (row) => html`
+                                  <tr>
+                                    <td>${row.category}</td>
+                                    <td class="num">${formatMoney(row.total)}</td>
+                                    <td class="num">${formatMoney(row.share)}</td>
+                                  </tr>
+                                `,
+                              )}
+                            </tbody>
+                            <tfoot>
+                              <tr>
+                                <th scope="row">Total</th>
+                                <td class="num">${formatMoney(pot.total)}</td>
+                                <td class="num">${formatMoney(pot.share)}</td>
+                              </tr>
+                            </tfoot>
+                          </table>
+                        </details>`
                     : html`<div class="empty">
                         <p>No bills this month.</p>
                         <p>

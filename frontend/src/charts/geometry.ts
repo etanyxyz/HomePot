@@ -88,14 +88,110 @@ export interface PotLayer {
   y: number;
   height: number;
   total: number;
+  /** The band's SVG path (bottom corners rounded on the lowest band,
+   * top corners on the highest). */
+  path: string;
+  /** Thin lighter strip along the band's top edge (bevel/surface). */
+  highlightPath: string;
+  /** Thin darker strip along the band's bottom edge (bevel). */
+  shadePath: string;
+}
+
+/** Vertical gap between two category bands. */
+const POT_GAP = 3;
+/** A thin category keeps at least this height so it stays visible. */
+const POT_MIN_HEIGHT = 6;
+/** Corner radii: the base of the lowest band and the top of the highest. */
+const POT_BOTTOM_RADIUS = 14;
+const POT_TOP_RADIUS = 2.5;
+
+/**
+ * Split ``available`` height across the bands by weight, keeping any
+ * band below ``POT_MIN_HEIGHT`` at the minimum and sharing the rest
+ * proportionally (water-filling; the tiny band's shortfall comes off
+ * the others).
+ */
+function potBandHeights(weights: number[], available: number): number[] {
+  const count = weights.length;
+  if (count === 0 || available <= 0) {
+    return weights.map(() => 0);
+  }
+  const minHeight = Math.min(POT_MIN_HEIGHT, available / count);
+  const heights = new Array<number>(count).fill(0);
+  let remaining = available;
+  const open = new Set<number>(weights.map((_, index) => index));
+  while (open.size > 0 && remaining > 0) {
+    const weightSum = [...open].reduce((sum, i) => sum + (weights[i] ?? 0), 0);
+    const tooSmall: number[] = [];
+    for (const i of open) {
+      const height =
+        weightSum > 0 ? (remaining * (weights[i] ?? 0)) / weightSum : remaining / open.size;
+      if (height < minHeight) {
+        tooSmall.push(i);
+      }
+    }
+    if (tooSmall.length === 0) {
+      for (const i of open) {
+        heights[i] =
+          weightSum > 0 ? (remaining * (weights[i] ?? 0)) / weightSum : remaining / open.size;
+      }
+      break;
+    }
+    for (const i of tooSmall) {
+      heights[i] = minHeight;
+      remaining -= minHeight;
+      open.delete(i);
+    }
+  }
+  return heights;
+}
+
+/**
+ * An SVG path for a band with independently rounded top and bottom
+ * corners (radii clamped to half the band's width/height). Exported so
+ * the pot component can cut bevel strips with the same rounding.
+ */
+export function potBandPath(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  rTop: number,
+  rBottom: number,
+): string {
+  const top = Math.max(0, Math.min(rTop, width / 2, height / 2));
+  const bottomRadius = Math.max(0, Math.min(rBottom, width / 2, height / 2));
+  const right = x + width;
+  const bottom = y + height;
+  const parts: string[] = [`M ${round(x + top)} ${round(y)}`, `H ${round(right - top)}`];
+  if (top > 0) {
+    parts.push(`Q ${round(right)} ${round(y)} ${round(right)} ${round(y + top)}`);
+  }
+  parts.push(`V ${round(bottom - bottomRadius)}`);
+  if (bottomRadius > 0) {
+    parts.push(
+      `Q ${round(right)} ${round(bottom)} ${round(right - bottomRadius)} ${round(bottom)}`,
+    );
+  }
+  parts.push(`H ${round(x + bottomRadius)}`);
+  if (bottomRadius > 0) {
+    parts.push(`Q ${round(x)} ${round(bottom)} ${round(x)} ${round(bottom - bottomRadius)}`);
+  }
+  parts.push(`V ${round(y + top)}`);
+  if (top > 0) {
+    parts.push(`Q ${round(x)} ${round(y)} ${round(x + top)} ${round(y)}`);
+  }
+  parts.push("Z");
+  return parts.join(" ");
 }
 
 /**
  * Stack the pot's category layers bottom-up, in the order given (the
  * API sorts categories by total descending, so the biggest sits at the
- * bottom of the jar). Each layer's height is its share of the total and
- * each band spans the full interior width — the pot shows the grand
- * total of the month's bills (feedback round 2: no paid split).
+ * bottom of the jar). Bands are inset from the glass (the interior is
+ * the liquid area), separated by a small gap, with rounded corners
+ * where they meet the jar's base and surface (feedback round 3). Each
+ * band also carries the thin highlight and shade strips of its bevel.
  */
 export function potLayerGeometry(layers: { total: number }[], interior: PotInterior): PotLayer[] {
   const visible = layers.filter((l) => l.total > 0);
@@ -103,13 +199,39 @@ export function potLayerGeometry(layers: { total: number }[], interior: PotInter
   if (total <= 0 || visible.length === 0) {
     return [];
   }
+  const count = visible.length;
+  const gap = count > 1 ? POT_GAP : 0;
+  const available = Math.max(0, interior.height - gap * (count - 1));
+  const heights = potBandHeights(
+    visible.map((l) => l.total),
+    available,
+  );
   const result: PotLayer[] = [];
-  let y = interior.y + interior.height; // build bottom-up
-  for (const layer of visible) {
-    const height = (layer.total / total) * interior.height;
-    y -= height;
-    result.push({ y, height, total: layer.total });
-  }
+  let bottom = interior.y + interior.height;
+  visible.forEach((layer, index) => {
+    const height = heights[index] ?? 0;
+    const y = bottom - height;
+    const rBottom = index === 0 ? POT_BOTTOM_RADIUS : 0;
+    const rTop = index === count - 1 ? POT_TOP_RADIUS : 0;
+    const highlightHeight = Math.min(2.5, height / 2);
+    const shadeHeight = Math.min(2, height / 2);
+    result.push({
+      y,
+      height,
+      total: layer.total,
+      path: potBandPath(interior.x, y, interior.width, height, rTop, rBottom),
+      highlightPath: potBandPath(interior.x, y, interior.width, highlightHeight, rTop, 0),
+      shadePath: potBandPath(
+        interior.x,
+        y + height - shadeHeight,
+        interior.width,
+        shadeHeight,
+        0,
+        rBottom,
+      ),
+    });
+    bottom = y - gap;
+  });
   return result;
 }
 

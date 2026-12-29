@@ -14,6 +14,7 @@ import {
   categoryColor,
   contrastRatio,
   relativeLuminance,
+  shadeColor,
 } from "../src/charts/palette";
 
 describe("contrast", () => {
@@ -58,5 +59,20 @@ describe("categoryColor", () => {
     for (const name of ["", "a", "housing", "utilities", "z", "🎉"]) {
       expect(FILL_ORDER).toContain(categoryColor(name));
     }
+  });
+});
+
+describe("shadeColor", () => {
+  it("mixes a colour toward white or black", () => {
+    expect(shadeColor("#2a7d99", 0)).toBe("#2a7d99");
+    expect(shadeColor("#2a7d99", 1)).toBe("#ffffff");
+    expect(shadeColor("#2a7d99", -1)).toBe("#000000");
+    expect(shadeColor("#000000", 0.5)).toBe("#808080");
+    expect(shadeColor("#ffffff", -0.5)).toBe("#808080");
+  });
+
+  it("clamps amounts outside [-1, 1]", () => {
+    expect(shadeColor("#2a7d99", 5)).toBe("#ffffff");
+    expect(shadeColor("#2a7d99", -5)).toBe("#000000");
   });
 });

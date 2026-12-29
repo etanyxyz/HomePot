@@ -90,3 +90,21 @@ export function categoryColor(category: string): string {
   }
   return FILL_ORDER[Math.abs(hash) % FILL_ORDER.length] ?? FILLS.glaze;
 }
+
+/**
+ * Mix a hex colour toward white (positive ``amount``) or black (negative
+ * ``amount``), clamped to [-1, 1]. Used for the pot's bevel highlights
+ * and glass shading without SVG gradients — ``url(#…)`` references do
+ * not resolve inside a shadow root (phase 7 lesson).
+ */
+export function shadeColor(hex: string, amount: number): string {
+  const clamped = Math.max(-1, Math.min(1, amount));
+  const value = hex.replace("#", "");
+  const target = clamped >= 0 ? 255 : 0;
+  const mix = (pair: string): string => {
+    const channelValue = Number.parseInt(pair, 16);
+    const mixed = Math.round(channelValue + (target - channelValue) * Math.abs(clamped));
+    return mixed.toString(16).padStart(2, "0");
+  };
+  return `#${mix(value.slice(0, 2))}${mix(value.slice(2, 4))}${mix(value.slice(4, 6))}`;
+}

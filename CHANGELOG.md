@@ -6,6 +6,28 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-29
+
+Owner feedback round 3: the pot redesigned as a glass jar, and the
+table view now shows each member their own share.
+
+### Changed
+
+- **The pot** on the Overview is drawn as a proper glass jar — neck,
+  lip, open mouth, rounded base and a ground shadow — with category
+  bands inset inside the glass, small gaps between them, rounded base
+  corners, a subtle bevel and a liquid-surface highlight, plus vertical
+  glass glints over the layers. Tiny categories keep a minimum visible
+  band height. The total is larger and a compact legend row under it
+  names each category with its amount. The empty state still offers
+  "Add a bill".
+- **Table view** now has a **Your share** column (categories plus a
+  **Total** footer row); ``summary/household`` returns the caller's
+  share per category and in total.
+- SVG geometry stays pure and unit-tested (water-filled band heights,
+  gaps, corner radii, bevel paths); bevel tints are computed from the
+  category colour (no SVG gradients inside shadow DOM).
+
 ## [1.1.1] - 2026-12-29
 
 ### Fixed

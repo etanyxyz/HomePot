@@ -89,11 +89,15 @@ async def test_summary_household_pot(household: Household) -> None:
     pot = await call(household.alex, {"type": "homepot/summary/household"})
 
     assert pot["year"] == 2027 and pot["month"] == 3
-    assert pot["categories"] == [{"category": "housing", "total": 100000}]
+    assert pot["categories"] == [
+        {"category": "housing", "total": 100000, "share": 50000}
+    ]
     assert pot["total"] == 100000
+    assert pot["share"] == 50000  # Alex's own share of the pot
     assert "paid" not in pot
     assert pot["needs_review"] == []
-    # Household data is the same for every member.
+    # Equal split: every member's own share is the same, so the whole
+    # response matches.
     assert (await call(household.sam, {"type": "homepot/summary/household"})) == pot
 
 
