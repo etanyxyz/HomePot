@@ -1041,3 +1041,64 @@ sensor; remove the stored paid/skip data and commands completely).
 - The bill editor's delete and end-bill dialogs (and the delete error
   fallback) still mentioned paid shares; reworded and the bundle
   rebuilt; released as `v1.1.1`.
+
+## Feedback round 3 — 2026-12-29 (release 1.2.0)
+
+The owner asked for the pot to look as good as possible (it is the main
+focus of the app) and for each member's own share in the table view. A
+redesign plan was presented and approved first (compact legend row:
+yes; polished flat-glass direction; minimum band height for tiny
+categories; nothing extra beyond this for now).
+
+### What changed
+
+- **Backend**: `household_pot(data, year, month, member_id)` now also
+  returns the caller's own share per category (``share``) and in total
+  (``share``); ``summary/household`` passes the active member's id.
+  Docstrings updated.
+- **Pot geometry** (`charts/geometry.ts`): heights are water-filled
+  across the bands with a 6-unit minimum so a tiny category stays
+  visible, a 3-unit gap sits between bands, the lowest band rounds its
+  base corners and the highest its top, and each layer carries
+  ``path``, ``highlightPath`` (top bevel / liquid surface) and
+  ``shadePath`` (bottom bevel); `potBandPath` builds the rounded paths.
+- **Palette** (`charts/palette.ts`): `shadeColor(hex, amount)` mixes a
+  category fill toward white/black for the bevels — solid strips, no
+  SVG gradients/clip paths (which do not resolve inside a shadow root).
+- **Pot component** (`charts/pot.ts`): redrawn as a glass jar — neck,
+  shoulders, rounded base, lip ring, open mouth, ground shadow, glass
+  tint, inset bands with bevels and highlights, and two vertical glass
+  glints over the layers; fixed 220x280 viewBox, max-width 260px;
+  same ``role="img"`` label and per-band ``<title>``s.
+- **Overview** (`screens/overview.ts`): the total is bigger (2rem,
+  tabular figures), a compact legend row under it pairs each category
+  swatch with its name and amount, and the table view gains a **Your
+  share** column plus a **Total** footer row (Category | Total | Your
+  share). Empty state unchanged (empty jar + "Add a bill").
+- **Types** (`types.ts`): `PotCategory.share`, `HouseholdPot.share`.
+- README feature bullet updated.
+
+### Test results (this session)
+
+- Pytest: **237 passed** (summary service/integration tests updated for
+  the caller id and share fields), ruff + mypy strict clean.
+- Vitest: **160 passed** across 19 files (new `pot.test.ts` for the jar
+  render, band titles/colours and empty state; `chart-geometry` tests
+  for gaps, water-filled minimum heights, corner counts and bevel
+  paths; `shadeColor` palette tests; overview legend/table test).
+  tsc/ESLint/Prettier clean; bundle **192,571 B** (41,077 gzipped).
+- Real-browser check (temp HA user + member, cleaned up): the existing
+  19/19 round-2 checks still pass; screenshots reviewed in light and
+  simulated dark themes at desktop and phone width — jar silhouette,
+  layered fill, glints, legend row, table with Your share column, zero
+  console errors. The temp member's share reads £0.00 because entries
+  predate them (owner's own share is £715.00).
+- Note: README screenshots in `docs/images/` still show the pre-1.1.0
+  UI.
+
+### Sandbox state after this session
+
+- Marketplace update to `v1.2.0` verified: record `v1.2.0 @ 378b3c7`,
+  on-disk manifest 1.2.0, panel 200, logs clean, store 1.5 and the
+  household (etany + Partner; four bills) intact; temporary check user
+  erased.

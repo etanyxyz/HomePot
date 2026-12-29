@@ -814,3 +814,42 @@ logs."* — **22/22 checks, JOURNEY PASSED**
 - Remaining paid wording in the bill editor removed; bundle rebuilt
   (187,960 B, 40,570 gzipped); 154 Vitest / tsc / ESLint / Prettier
   clean; released as `v1.1.1` and updated through the Marketplace.
+
+## Feedback round 3 — 2026-12-29
+
+### Automated (sandbox venv, HA 2026.12.2 test harness)
+
+- Pytest: **237 passed** — `test_summary_service` and
+  `test_summary_api` updated for the caller's share per category and in
+  total (`household_pot` takes the member id). Ruff and mypy strict
+  clean.
+
+### Frontend (VM node:26-alpine container)
+
+- Vitest: **160 passed** across 19 files, including new
+  `pot.test.ts` (glass jar renders, per-band titles and bevel colours,
+  aria label, empty jar) plus gap/min-height/corner/bevel geometry
+  tests and `shadeColor` tests; overview test checks the legend row and
+  Category | Total | Your share columns with the Total footer.
+- tsc, ESLint, Prettier clean. Build: **192,571 B** (41,077 gzipped).
+
+### Real-browser check (Chromium against the sandbox)
+
+- Temporary HA user + member created and erased afterwards; the round-2
+  browser check still passes **19/19** (pot total, no paid wording,
+  Bills, Calendar, My money yearly toggle, zero console errors).
+- Screenshots reviewed: jar silhouette with lip/mouth/shadow, inset
+  gapped bands with bevels and glints, larger total, legend row, table
+  view with Your share column and Total row, at desktop (1440) and phone
+  (390) widths; also simulated dark card colours.
+
+### Marketplace update
+
+- `v1.2.0` installed over the sandbox through the Marketplace
+  WebSocket API (`marketplace/repository/refresh` +
+  `marketplace/repository/install` with `version: "v1.2.0"`); after a
+  restart the Marketplace record shows `version_installed: "v1.2.0",
+  installed_commit: "378b3c7"`, the on-disk manifest reads `1.2.0`, the
+  served bundle carries the pot legend, the panel answers 200, logs are
+  clean and the household data (store 1.5, etany + Partner, four bills)
+  is intact.
