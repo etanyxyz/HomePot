@@ -34,10 +34,13 @@ All screenshots use made-up test data from a sandbox instance.
   Turned-off members keep their data and disappear from pickers; equal and
   income splits recalculate among the rest.
 - **Bills** — recurring (weekly to annual) or one-off, split equally, by
-  income share, by percent or by fixed amount. Entries are generated per
-  month; the Bills tab shows two month charts (by category and share per
-  member) and the list of every bill with your own share, and a single
-  month's occurrence can be edited directly. Payment state is not tracked.
+  income share, by percent or by fixed amount. A bill with only you in its
+  split is your personal bill, private to you; shared bills are visible to
+  the whole household. Entries are generated per month; the Bills tab shows
+  two month charts (by category and share per member) that follow the
+  search/category/member filters, the list of every bill with your own
+  share, and a single month's occurrence can be edited directly. Payment
+  state and due-status badges are not tracked.
 - **Calendar** — a month grid showing which days bills come out: each day
   lists the bills due with their household amounts, with previous/next
   month and the month's total.
@@ -45,18 +48,20 @@ All screenshots use made-up test data from a sandbox instance.
   for proportional splits and the private "left over" figures.
 - **Goals** — joint goals with progress rings and monthly suggestions, or
   personal goals nobody else can see. Contributions, withdrawals, archive.
-- **Charts** — a glass pot jar showing this month's grand total of bills
-  by category (with your own share in the table view), a
-  category donut, twelve-month trends and an income Sankey that follows the
-  Budget's Monthly/Yearly switch, each with a table alternative; light and
-  dark themes.
+- **Overview** — a Shared | Personal toggle (remembered in the browser)
+  switches the glass pot jar, due list, category donut and twelve-month
+  trends. Shared shows shared bills only (household totals, with your own
+  share in the table view); Personal shows your own expenses — your share
+  of all bills, including your own personal bills. An income Sankey on My
+  money follows the Budget's Monthly/Yearly switch; every chart has a table
+  alternative and light/dark themes.
 - **Reminders** — each member picks a notify entity and a time; HomePot
   sends one notification per sweep naming the bills due within their window,
   never amounts belonging to anyone else, once per bill.
-- **Sensors** — opt-in household sensors (monthly and yearly bills totals,
-  next bill due, one progress sensor per joint goal). Off by default;
-  turning it on warns that every Home Assistant user can see them. No
-  personal data is ever published.
+- **Sensors** — opt-in household sensors (monthly and yearly shared bills
+  totals, next shared bill due, one progress sensor per joint goal). Off
+  by default; turning it on warns that every Home Assistant user can see
+  them. No personal data — including personal bills — is ever published.
 
 ## Install
 

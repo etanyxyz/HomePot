@@ -93,9 +93,14 @@ async def test_summary_household_pot(household: Household) -> None:
         {"category": "housing", "total": 100000, "share": 50000}
     ]
     assert pot["total"] == 100000
-    assert pot["share"] == 50000  # Alex's own share of the pot
+    assert pot["share"] == 50000  # Alex's own share of the shared pot
     assert "paid" not in pot
     assert pot["needs_review"] == []
+    assert pot["personal"] == {
+        "categories": [{"category": "housing", "total": 50000}],
+        "total": 50000,
+        "needs_review": [],
+    }
     # Equal split: every member's own share is the same, so the whole
     # response matches.
     assert (await call(household.sam, {"type": "homepot/summary/household"})) == pot
@@ -112,6 +117,11 @@ async def test_summary_household_month_params_and_validation(
     )
     assert empty["categories"] == []
     assert empty["total"] == 0
+    assert empty["personal"] == {
+        "categories": [],
+        "total": 0,
+        "needs_review": [],
+    }
 
     resp = await ws_call(
         household.alex, {"type": "homepot/summary/household", "month": 13}
@@ -237,3 +247,7 @@ async def test_summary_trends_window(household: Household) -> None:
     assert months[0]["total"] == 0
     assert months[-1]["total"] == 100000
     assert months[-1]["by_category"] == {"housing": 100000}
+    assert months[-1]["personal"] == {
+        "total": 50000,
+        "by_category": {"housing": 50000},
+    }

@@ -3,15 +3,18 @@
 Pure store-document logic; the API layer only validates and responds.
 Three figures, each answering one screen's need:
 
-- ``household_pot`` — the Overview pot: this month's bill totals by
-  category and their grand total, plus the bills flagged "Needs
-  review". Household-level: no private data (plan §5).
+- ``household_pot`` — the Overview pots: the shared pot gathers this
+  month's shared-bill totals by category and their grand total (with the
+  caller's own share); the personal pot gathers the caller's share of
+  all bills (shared plus their own personal bills) by category and in
+  total (feedback round 3). Personal bills are private to their owner.
 - ``my_summary`` — the own-view left-over figures (plan §4):
   ``recurring income - own share of recurring bills - own planned goal
   contributions``, as monthly figures; the this-month view adds the
   one-off income and one-off bill shares. Own view only.
-- ``trends`` — the last twelve months of bill totals per category, for
-  the Overview's stacked bars.
+- ``trends`` — the last twelve months of bill totals per category, once
+  for shared bills (household totals) and once for the caller's share of
+  all bills, for the Overview's stacked bars.
 
 "Own share of recurring bills" is a *monthly* figure (plan §4's Budget
 view: averaged figures, split separately): for each active recurring
@@ -109,48 +112,85 @@ def _goal_planned_share(
 # --- summary/household ---------------------------------------------------------
 
 
-def household_pot(
-    data: StoreData, year: int, month: int, member_id: str
-) -> dict[str, Any]:
-    """The Overview pot: this month's bill totals by category, plus review.
+def _review_rows(
+    data: StoreData, member_id: str, *, shared_only: bool
+) -> list[dict[str, str]]:
+    """Flagged bills visible to ``member_id``, sorted by name.
 
-    ``total`` is the grand total of every bill due in the month (each
-    entry's shares sum to the bill's amount); ``share`` is ``member_id``'s
-    own share of it — per category and in total, for the pot's table
-    view. Payment state is not tracked (feedback round 2).
+    ``shared_only`` restricts the rows to shared bills (the default
+    Overview pot); otherwise every bill the member may see is included.
     """
-    categories: dict[str, dict[str, int]] = {}
-    total = 0
-    share = 0
-    for entry in entry_service.month_entries(data, year, month):
-        owed = sum(entry["shares"].values())
-        mine = entry["shares"].get(member_id, 0)
-        slot = categories.setdefault(entry["category"], {"total": 0, "share": 0})
-        slot["total"] += owed
-        slot["share"] += mine
-        total += owed
-        share += mine
-    rows = [
-        {"category": category, **amounts}
-        for category, amounts in sorted(
-            categories.items(), key=lambda item: (-item[1]["total"], item[0])
-        )
-    ]
-    needs_review = sorted(
+    return sorted(
         (
             {"id": bill["id"], "name": bill["name"]}
             for bill in data["bills"].values()
             if bill["needs_review"]
+            and bill_service.bill_visible_to(bill, member_id)
+            and (not shared_only or bill_service.personal_owner(bill) is None)
         ),
         key=lambda row: row["name"],
     )
+
+
+def household_pot(
+    data: StoreData, year: int, month: int, member_id: str
+) -> dict[str, Any]:
+    """The Overview pots for one month, shared and personal.
+
+    The top-level fields are the **shared** pot: household totals of
+    shared bills only (``total``, each entry's shares summed) and the
+    caller's own share of those shared bills (``share``), per category
+    and in total. ``personal`` is the caller's own expenses: their share
+    of all bills they can see — shared bills plus their own personal
+    bills (whose full amount is their share). Other members' personal
+    bills are never included. Needs-review lists stay visible only to
+    members allowed to see each bill. Payment state is not tracked
+    (feedback round 2).
+    """
+    shared_categories: dict[str, dict[str, int]] = {}
+    shared_total = 0
+    shared_share = 0
+    personal_categories: dict[str, int] = {}
+    personal_total = 0
+    for entry in entry_service.visible_month_entries(data, year, month, member_id):
+        bill = data["bills"].get(entry["bill_id"])
+        mine = entry["shares"].get(member_id, 0)
+        personal_categories[entry["category"]] = (
+            personal_categories.get(entry["category"], 0) + mine
+        )
+        personal_total += mine
+        if bill is not None and bill_service.personal_owner(bill) is not None:
+            continue  # a personal bill belongs only in the personal pot
+        owed = sum(entry["shares"].values())
+        slot = shared_categories.setdefault(entry["category"], {"total": 0, "share": 0})
+        slot["total"] += owed
+        slot["share"] += mine
+        shared_total += owed
+        shared_share += mine
+    shared_rows = [
+        {"category": category, **amounts}
+        for category, amounts in sorted(
+            shared_categories.items(), key=lambda item: (-item[1]["total"], item[0])
+        )
+    ]
+    personal_rows = [
+        {"category": category, "total": amount}
+        for category, amount in sorted(
+            personal_categories.items(), key=lambda item: (-item[1], item[0])
+        )
+    ]
     return {
         "year": year,
         "month": month,
-        "categories": rows,
-        "total": total,
-        "share": share,
-        "needs_review": needs_review,
+        "categories": shared_rows,
+        "total": shared_total,
+        "share": shared_share,
+        "needs_review": _review_rows(data, member_id, shared_only=True),
+        "personal": {
+            "categories": personal_rows,
+            "total": personal_total,
+            "needs_review": _review_rows(data, member_id, shared_only=False),
+        },
     }
 
 
@@ -218,30 +258,51 @@ def _month_range(today: date, count: int) -> list[tuple[int, int]]:
     return list(reversed(months))
 
 
-def trends(data: StoreData, today: date, months: int = 12) -> dict[str, Any]:
-    """Bill totals per category for the last ``months`` months.
+def trends(
+    data: StoreData, today: date, member_id: str, months: int = 12
+) -> dict[str, Any]:
+    """Monthly bill totals for the last ``months`` months, both scopes.
 
-    Household-level (entries are visible to every member). Months before
-    a bill existed are simply zero.
+    The top-level ``total`` and ``by_category`` cover shared bills only
+    (household totals); ``personal`` carries the caller's own share of
+    all bills they may see — shared bills plus their own personal bills
+    (feedback round 3). Other members' personal bills never leak into
+    either series. Months before a bill existed are simply zero.
     """
     rows: list[dict[str, Any]] = []
     for year, month in _month_range(today, months):
-        by_category: dict[str, int] = {}
-        total = 0
-        for entry in entry_service.month_entries(data, year, month):
-            owed = sum(entry["shares"].values())
-            by_category[entry["category"]] = (
-                by_category.get(entry["category"], 0) + owed
+        shared_by: dict[str, int] = {}
+        shared_total = 0
+        personal_by: dict[str, int] = {}
+        personal_total = 0
+        for entry in entry_service.visible_month_entries(data, year, month, member_id):
+            bill = data["bills"].get(entry["bill_id"])
+            mine = entry["shares"].get(member_id, 0)
+            personal_by[entry["category"]] = (
+                personal_by.get(entry["category"], 0) + mine
             )
-            total += owed
+            personal_total += mine
+            if bill is not None and bill_service.personal_owner(bill) is not None:
+                continue
+            owed = sum(entry["shares"].values())
+            shared_by[entry["category"]] = shared_by.get(entry["category"], 0) + owed
+            shared_total += owed
         rows.append(
             {
                 "year": year,
                 "month": month,
-                "total": total,
+                "total": shared_total,
                 "by_category": dict(
-                    sorted(by_category.items(), key=lambda item: (-item[1], item[0]))
+                    sorted(shared_by.items(), key=lambda item: (-item[1], item[0]))
                 ),
+                "personal": {
+                    "total": personal_total,
+                    "by_category": dict(
+                        sorted(
+                            personal_by.items(), key=lambda item: (-item[1], item[0])
+                        )
+                    ),
+                },
             }
         )
     return {"months": rows}

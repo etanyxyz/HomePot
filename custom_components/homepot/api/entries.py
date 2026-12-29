@@ -1,9 +1,10 @@
 """Month view and entry commands (plan §3 "Month" group).
 
-Bills and their entries are visible to all active members; a member may
-edit one occurrence directly (an edit marks it overridden so later bill
-or income changes leave it alone). Payment state is not tracked
-(feedback round 2).
+Shared bills and their entries are visible to all active members; a
+personal bill's entries are visible only to its owner (feedback round
+3). A member may edit one occurrence directly (an edit marks it
+overridden so later bill or income changes leave it alone). Payment
+state is not tracked (feedback round 2).
 """
 
 from __future__ import annotations
@@ -44,9 +45,13 @@ def _fire(hass: HomeAssistant) -> None:
 async def month_get(
     hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> dict[str, Any]:
-    """The entries that fall due inside one month (default: this month)."""
+    """The entries that fall due inside one month (default: this month).
+
+    Only entries the caller may see: shared bills plus their own
+    personal bills.
+    """
     runtime = require_runtime(hass)
-    require_active_member(hass, connection)
+    member = require_active_member(hass, connection)
     now = today(hass)
     year = msg.get("year", now.year)
     month = msg.get("month", now.month)
@@ -56,7 +61,9 @@ async def month_get(
         raise ApiError(
             "invalid", "year and month must be a valid calendar month"
         ) from err
-    entries = entry_service.month_entries(runtime.data, year, month)
+    entries = entry_service.visible_month_entries(
+        runtime.data, year, month, member["id"]
+    )
     return {
         "year": year,
         "month": month,
@@ -79,9 +86,12 @@ async def month_get(
 async def entries_update(
     hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> dict[str, Any]:
-    """Edit an entry directly; it is marked overridden (plan §4)."""
+    """Edit an entry directly; it is marked overridden (plan §4).
+
+    Another member's personal-bill entry answers ``not_found``.
+    """
     runtime = require_runtime(hass)
-    require_active_member(hass, connection)
+    member = require_active_member(hass, connection)
     updates: dict[str, Any] = {}
     for field in ("name", "category"):
         if field in msg:
@@ -100,6 +110,9 @@ async def entries_update(
         updates["shares"] = shares
     async with runtime.lock:
         with service_errors():
+            current = entry_service.get_entry(runtime.data, msg["entry_id"])
+            if not entry_service.entry_visible(runtime.data, current, member["id"]):
+                raise KeyError(msg["entry_id"])
             entry = entry_service.update_entry(runtime.data, msg["entry_id"], updates)
         await runtime.store.async_save(runtime.data)
     _fire(hass)

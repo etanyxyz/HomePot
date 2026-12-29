@@ -31,6 +31,7 @@ from ..domain.entries import (
 from ..domain.models import Frequency, IncomeInput, SplitMethod, frequency_from_name
 from ..domain.recurrence import due_dates_in_month
 from ..store import BillRecord, EntryRecord, StoreData
+from .bills import bill_visible_to
 
 
 def _frequency(frequency: str | None) -> Frequency | None:
@@ -309,6 +310,30 @@ def update_entry(
             entry[field] = updates[field]
     entry["overridden"] = True
     return entry
+
+
+def entry_visible(data: StoreData, entry: EntryRecord, member_id: str) -> bool:
+    """Whether ``member_id`` may see ``entry``.
+
+    An entry follows its bill: personal bills are private to their owner
+    (feedback round 3). A legacy entry whose bill record is gone counts
+    as shared so history is never silently hidden.
+    """
+    bill = data["bills"].get(entry["bill_id"])
+    if bill is None:
+        return True
+    return bill_visible_to(bill, member_id)
+
+
+def visible_month_entries(
+    data: StoreData, year: int, month: int, member_id: str
+) -> list[EntryRecord]:
+    """The entries due in one month that ``member_id`` may see."""
+    return [
+        entry
+        for entry in month_entries(data, year, month)
+        if entry_visible(data, entry, member_id)
+    ]
 
 
 def month_entries(data: StoreData, year: int, month: int) -> list[EntryRecord]:

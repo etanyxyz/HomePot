@@ -1,7 +1,7 @@
 {
   "name": "homepot-frontend",
   "private": true,
-  "version": "1.2.0",
+  "version": "1.3.0",
   "type": "module",
   "description": "HomePot sidebar panel. Builds to custom_components/homepot/www/homepot-panel.js",
   "scripts": {

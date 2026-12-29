@@ -192,6 +192,131 @@ describe("bills at a glance", () => {
     expect(content).not.toContain("Paid");
   });
 
+  it("applies search, category and member filters to both charts", async () => {
+    const el = await screen((s) => {
+      s.state.roster = [
+        ...MEMBERS,
+        { id: "c", display_name: "Cara", colour: "#457b9d", active: true },
+      ];
+      s.state.bills = [
+        bill({
+          id: "b1",
+          name: "Rent",
+          category: "housing",
+          split: { method: "equal", participants: ["a", "b"], values: [] },
+        }),
+        bill({
+          id: "b2",
+          name: "Power",
+          category: "utilities",
+          split: { method: "equal", participants: ["a", "b"], values: [] },
+        }),
+        bill({
+          id: "b3",
+          name: "Gym",
+          category: "leisure",
+          split: { method: "equal", participants: ["a", "c"], values: [] },
+        }),
+      ];
+      s.state.entries = [
+        entry({ id: "e1", bill_id: "b1" }),
+        entry({
+          id: "e2",
+          bill_id: "b2",
+          name: "Power",
+          category: "utilities",
+          amount: 40_000,
+          shares: { a: 20_000, b: 20_000 },
+        }),
+        entry({
+          id: "e3",
+          bill_id: "b3",
+          name: "Gym",
+          category: "leisure",
+          amount: 30_000,
+          shares: { a: 15_000, c: 15_000 },
+        }),
+      ];
+    });
+    const donut = (): DonutProps | null =>
+      el.shadowRoot!.querySelector("hp-donut") as unknown as DonutProps | null;
+    const bars = (): BarProps | null =>
+      el.shadowRoot!.querySelector("hp-member-bars") as unknown as BarProps | null;
+
+    // Search by bill name filters both charts and flags the heading.
+    const search = el.shadowRoot!.querySelector('input[type="search"]') as HTMLInputElement;
+    search.value = "power";
+    search.dispatchEvent(new Event("input"));
+    await el.updateComplete;
+    await el.updateComplete;
+    expect(text(el)).toContain("March 2027 at a glance · filtered");
+    expect(donut()?.categories).toEqual(["utilities"]);
+    expect(donut()?.values).toEqual([40_000]);
+    expect(bars()?.rows.map((row) => [row.label, row.value])).toEqual([
+      ["Alex", 20_000],
+      ["Sam", 20_000],
+      ["Cara", 0],
+    ]);
+
+    // Clear search, filter by category.
+    search.value = "";
+    search.dispatchEvent(new Event("input"));
+    await el.updateComplete;
+    await el.updateComplete;
+    const category = el.shadowRoot!.querySelector("#category-filter") as HTMLSelectElement;
+    category.value = "leisure";
+    category.dispatchEvent(new Event("change"));
+    await el.updateComplete;
+    await el.updateComplete;
+    expect(donut()?.categories).toEqual(["leisure"]);
+    expect(donut()?.values).toEqual([30_000]);
+    expect(bars()?.rows.map((row) => [row.label, row.value])).toEqual([
+      ["Alex", 15_000],
+      ["Sam", 0],
+      ["Cara", 15_000],
+    ]);
+
+    // Category off, member filter: matching bills where Cara is a
+    // participant (Gym), showing every participant's share of them.
+    const categoryReset = el.shadowRoot!.querySelector("#category-filter") as HTMLSelectElement;
+    categoryReset.value = "";
+    categoryReset.dispatchEvent(new Event("change"));
+    await el.updateComplete;
+    await el.updateComplete;
+    const member = el.shadowRoot!.querySelector("#member-filter") as HTMLSelectElement;
+    member.value = "c";
+    member.dispatchEvent(new Event("change"));
+    await el.updateComplete;
+    await el.updateComplete;
+    expect(donut()?.categories).toEqual(["leisure"]);
+    expect(donut()?.values).toEqual([30_000]);
+    expect(bars()?.rows.map((row) => [row.label, row.value])).toEqual([
+      ["Alex", 15_000],
+      ["Sam", 0],
+      ["Cara", 15_000],
+    ]);
+    // The bill list follows the same filters.
+    expect(text(el)).toContain("Gym");
+    expect(text(el)).not.toContain("Power");
+  });
+
+  it("shows a no-matching-bills state when filters match nothing", async () => {
+    const el = await screen((s) => {
+      s.state.entries = [entry()];
+      s.state.bills = [bill()];
+    });
+    const search = el.shadowRoot!.querySelector('input[type="search"]') as HTMLInputElement;
+    search.value = "nothing like this";
+    search.dispatchEvent(new Event("input"));
+    await el.updateComplete;
+    await el.updateComplete;
+    const content = text(el);
+    expect(content).toContain("· filtered");
+    expect(content).toContain("No matching bills.");
+    expect(el.shadowRoot!.querySelector("hp-donut")).toBeNull();
+    expect(el.shadowRoot!.querySelector("hp-member-bars")).toBeNull();
+  });
+
   it("omits the share line when the member is not in the bill's split", async () => {
     const el = await screen((s) => {
       s.state.bills = [

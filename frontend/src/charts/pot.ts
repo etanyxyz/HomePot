@@ -61,6 +61,10 @@ export class HpPot extends LitElement {
   @property({ type: Number })
   total = 0;
 
+  /** Accessible name prefix: "The pot" (shared) or "Your pot" (personal). */
+  @property({ type: String })
+  name = "The pot";
+
   override render(): TemplateResult {
     const visible = this.categories.filter((c) => c.total > 0);
     const layers = potLayerGeometry(
@@ -86,8 +90,8 @@ export class HpPot extends LitElement {
     });
     const label =
       this.total > 0
-        ? `The pot: ${formatMoney(this.total)} in bills this month.`
-        : "The pot: no bills this month.";
+        ? `${this.name}: ${formatMoney(this.total)} in bills this month.`
+        : `${this.name}: no bills this month.`;
     return html`
       <svg viewBox="0 0 220 280" role="img" aria-label=${label}>
         <title>${label}</title>

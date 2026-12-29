@@ -158,16 +158,33 @@ export interface ReviewBill {
   name: string;
 }
 
-/** The Overview pot for one month (summary/household): the month's
- * grand total of bills by category, plus the caller's own share. */
+/** One category row of the personal pot: the caller's own share of all
+ * bills they can see in that category (pence). */
+export interface PersonalPotCategory {
+  category: string;
+  total: number;
+}
+
+/** The caller's own expenses for the month: their share of shared bills
+ * plus their own personal bills (feedback round 3). */
+export interface PersonalPot {
+  categories: PersonalPotCategory[];
+  total: number;
+  needs_review: ReviewBill[];
+}
+
+/** The Overview pots for one month (summary/household): the top-level
+ * fields are the shared pot (household totals of shared bills plus the
+ * caller's own share); ``personal`` is the caller's own pot. */
 export interface HouseholdPot {
   year: number;
   month: number;
   categories: PotCategory[];
   total: number;
-  /** The caller's own share of the month's grand total (pence). */
+  /** The caller's own share of the shared bills (pence). */
   share: number;
   needs_review: ReviewBill[];
+  personal: PersonalPot;
 }
 
 /** The caller's own left-over figures (summary/me, plan §4). */
@@ -190,13 +207,18 @@ export interface MySummary {
   leftover_this_month: number;
 }
 
-/** One month of bill totals (summary/trends). */
+/** One month of shared bill totals (summary/trends). */
 export interface TrendMonth {
   year: number;
   month: number;
   total: number;
   /** category → pence, largest first. */
   by_category: Record<string, number>;
+  /** The caller's own expenses for the month (personal scope). */
+  personal?: {
+    total: number;
+    by_category: Record<string, number>;
+  };
 }
 
 /** The last twelve months of bill totals (summary/trends). */

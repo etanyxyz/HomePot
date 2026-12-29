@@ -2,15 +2,16 @@
 
 Three read-only figures feeding the Overview and My money screens:
 
-- ``summary/household`` — the pot: this month's category totals and
-  their grand total, the caller's own share per category and in total
-  (for the pot's table view), plus the bills flagged "Needs review".
-  Household-level; entries are visible to every active member, and the
-  pot carries no private data (plan §5).
+- ``summary/household`` — the two Overview pots: the shared pot (this
+  month's shared-bill totals by category, grand total, caller's own
+  share) and the personal pot (the caller's share of all bills they can
+  see, including their own personal bills). Personal bills are private
+  to their owner (feedback round 3), so nothing leaks across members.
 - ``summary/me`` — the caller's own left-over figures (plan §4). Own
   view only: the income figures are the caller's own records.
 - ``summary/trends`` — the last twelve months of bill totals per
-  category for the Overview's stacked bars.
+  category, shared (household totals) and personal (caller's share),
+  for the Overview's stacked bars.
 
 No writes, so no lock, no save and no change event: summaries are
 derived, and the underlying areas already broadcast their own changes.
@@ -56,7 +57,7 @@ def _resolve_month(msg: dict[str, Any], now: date) -> tuple[int, int]:
 async def summary_household(
     hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> dict[str, Any]:
-    """The pot for one month (default: this month), with the caller's share."""
+    """The shared and personal pots for one month (default: this month)."""
     runtime = require_runtime(hass)
     member = require_active_member(hass, connection)
     year, month = _resolve_month(msg, today(hass))
@@ -77,10 +78,10 @@ async def summary_me(
 async def summary_trends(
     hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> dict[str, Any]:
-    """Bill totals per category for the last twelve months."""
+    """Bill totals per category for the last twelve months, both scopes."""
     runtime = require_runtime(hass)
-    require_active_member(hass, connection)
-    return summary_service.trends(runtime.data, today(hass), TREND_MONTHS)
+    member = require_active_member(hass, connection)
+    return summary_service.trends(runtime.data, today(hass), member["id"], TREND_MONTHS)
 
 
 def register(hass: HomeAssistant) -> None:

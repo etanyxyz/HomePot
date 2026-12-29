@@ -25,6 +25,7 @@ from homeassistant.helpers.event import async_track_time_change
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
+from .services import bills as bill_service
 from .store import EntryRecord, HomePotRuntime, MemberRecord, StoreData
 
 _LOGGER = logging.getLogger(__name__)
@@ -83,6 +84,11 @@ def find_due_reminders(
         limit = today + timedelta(days=member["remind_days_before"])
         entries: list[EntryRecord] = []
         for entry in data["entries"].values():
+            bill = data["bills"].get(entry["bill_id"])
+            if bill is not None and not bill_service.bill_visible_to(
+                bill, member["id"]
+            ):
+                continue
             if member["id"] not in entry["shares"]:
                 continue
             if date.fromisoformat(entry["due_date"]) > limit:
@@ -98,9 +104,10 @@ def find_due_reminders(
 def _build_message(member: MemberRecord, entries: list[EntryRecord]) -> str:
     """The reminder body: the member's own shares and due dates.
 
-    Bill names, shares and due dates are household-level (plan §1 rule
-    2), so nothing private crosses the wire; the figures are this
-    member's own commitments.
+    Shared-bill names, shares and due dates are household-level (plan §1
+    rule 2); a personal bill's shares only ever name its owner, so only
+    the owner is reminded about it (feedback round 3). Either way the
+    figures are this member's own commitments.
     """
     member_id = member["id"]
     parts = [

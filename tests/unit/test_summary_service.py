@@ -100,8 +100,9 @@ def sync(data: StoreData) -> None:
 
 
 def test_household_pot_sums_month_totals_by_category() -> None:
-    """The pot is the month's grand total of bills by category, plus the
-    caller's own share of each."""
+    """The shared pot is the month's grand total of shared bills by
+    category (plus the caller's own share); the personal pot is the
+    caller's share of all bills."""
     data = empty_data()
     add_member(data, "m1")
     add_member(data, "m2")
@@ -118,6 +119,14 @@ def test_household_pot_sums_month_totals_by_category() -> None:
     assert pot["total"] == 120000
     assert pot["share"] == 60000
     assert pot["needs_review"] == []
+    assert pot["personal"] == {
+        "categories": [
+            {"category": "housing", "total": 50000},
+            {"category": "utility", "total": 10000},
+        ],
+        "total": 60000,
+        "needs_review": [],
+    }
     assert (pot["year"], pot["month"]) == (2027, 3)
 
 
@@ -142,6 +151,7 @@ def test_household_pot_lists_review() -> None:
     assert pot["total"] == 90000
     assert pot["share"] == 45000
     assert [row["name"] for row in pot["needs_review"]] == ["a", "b"]
+    assert [row["name"] for row in pot["personal"]["needs_review"]] == ["a", "b"]
 
 
 def test_household_pot_empty_month() -> None:
@@ -155,7 +165,67 @@ def test_household_pot_empty_month() -> None:
         "total": 0,
         "share": 0,
         "needs_review": [],
+        "personal": {
+            "categories": [],
+            "total": 0,
+            "needs_review": [],
+        },
     }
+
+
+def test_household_pot_separates_shared_and_personal_bills() -> None:
+    """A single-participant bill is personal: only its owner sees it, it
+    stays out of the shared pot, and it is included in the owner's
+    personal pot (feedback round 3)."""
+    data = empty_data()
+    add_member(data, "m1")
+    add_member(data, "m2")
+    add_bill(data, "rent", amount=100000)  # shared, housing
+    add_bill(
+        data,
+        "phone",
+        category="utility",
+        amount=30000,
+        split=equal_split(["m1"]),  # m1's personal bill
+    )
+    sync(data)
+    data["bills"]["rent"]["needs_review"] = True
+    data["bills"]["phone"]["needs_review"] = True
+
+    mine = summary_service.household_pot(data, 2027, 3, "m1")
+    # The shared pot carries shared bills only; the personal pot adds
+    # the caller's share of shared bills plus their full personal bill.
+    assert mine["categories"] == [
+        {"category": "housing", "total": 100000, "share": 50000}
+    ]
+    assert mine["total"] == 100000
+    assert mine["share"] == 50000
+    assert mine["personal"] == {
+        "categories": [
+            {"category": "housing", "total": 50000},
+            {"category": "utility", "total": 30000},
+        ],
+        "total": 80000,
+        "needs_review": [
+            {"id": "phone", "name": "phone"},
+            {"id": "rent", "name": "rent"},
+        ],
+    }
+    assert [row["name"] for row in mine["needs_review"]] == ["rent"]
+
+    other = summary_service.household_pot(data, 2027, 3, "m2")
+    # m2 never sees m1's personal bill anywhere.
+    assert other["categories"] == [
+        {"category": "housing", "total": 100000, "share": 50000}
+    ]
+    assert other["total"] == 100000
+    assert other["share"] == 50000
+    assert other["personal"] == {
+        "categories": [{"category": "housing", "total": 50000}],
+        "total": 50000,
+        "needs_review": [{"id": "rent", "name": "rent"}],
+    }
+    assert [row["name"] for row in other["needs_review"]] == ["rent"]
 
 
 # --- my_summary: income and recurring bill share --------------------------------
@@ -410,10 +480,11 @@ def test_my_summary_one_offs_this_month() -> None:
 def test_trends_window_and_zeros() -> None:
     data = empty_data()
     add_member(data, "m1")
+    add_member(data, "m2")
     add_bill(data, "rent", amount=100000)  # created March 2027 → floor March
     sync(data)
 
-    trends = summary_service.trends(data, TODAY)
+    trends = summary_service.trends(data, TODAY, "m1")
     months = trends["months"]
 
     assert len(months) == 12
@@ -421,5 +492,47 @@ def test_trends_window_and_zeros() -> None:
     assert (months[-1]["year"], months[-1]["month"]) == (2027, 3)
     assert months[-1]["total"] == 100000
     assert months[-1]["by_category"] == {"housing": 100000}
+    assert months[-1]["personal"] == {
+        "total": 50000,
+        "by_category": {"housing": 50000},
+    }
     # Every earlier month is a zero with no categories.
-    assert all(m["total"] == 0 and m["by_category"] == {} for m in months[:-1])
+    assert all(
+        m["total"] == 0
+        and m["by_category"] == {}
+        and m["personal"] == {"total": 0, "by_category": {}}
+        for m in months[:-1]
+    )
+
+
+def test_trends_separate_shared_and_personal_series() -> None:
+    """Shared trends count shared bills only; personal trends carry the
+    caller's own share of all bills, never another member's personal."""
+    data = empty_data()
+    add_member(data, "m1")
+    add_member(data, "m2")
+    add_bill(data, "rent", amount=100000)  # shared, housing
+    add_bill(
+        data,
+        "phone",
+        category="utility",
+        amount=30000,
+        split=equal_split(["m1"]),  # m1's personal bill
+    )
+    sync(data)
+
+    mine = summary_service.trends(data, TODAY, "m1")["months"][-1]
+    assert mine["total"] == 100000
+    assert mine["by_category"] == {"housing": 100000}
+    assert mine["personal"] == {
+        "total": 80000,
+        "by_category": {"housing": 50000, "utility": 30000},
+    }
+
+    other = summary_service.trends(data, TODAY, "m2")["months"][-1]
+    assert other["total"] == 100000
+    assert other["by_category"] == {"housing": 100000}
+    assert other["personal"] == {
+        "total": 50000,
+        "by_category": {"housing": 50000},
+    }

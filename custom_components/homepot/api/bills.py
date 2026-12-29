@@ -1,9 +1,12 @@
 """Bill commands; visible to and managed by every active member (plan §3).
 
-Bills, their splits and joint goals are visible to all active
-members (plan §1 rule 2). A bill's split is validated before anything is
-mutated, so a rejected split never leaves a partial store. Creating a bill
-syncs its entries; editing one recalculates its entries.
+Shared bills, their splits and joint goals are visible to all active
+members (plan §1 rule 2). A bill with only one participant in its split
+is that member's personal bill and is private to them (feedback round 3):
+other members cannot list, read, edit, end, delete or see its entries. A
+bill's split is validated before anything is mutated, so a rejected split
+never leaves a partial store. Creating a bill syncs its entries; editing
+one recalculates its entries.
 """
 
 from __future__ import annotations
@@ -78,6 +81,31 @@ def _fire(hass: HomeAssistant) -> None:
     hass.bus.async_fire(EVENT_CHANGED, {"area": "bills"})
 
 
+def _check_personal_owner(split: dict[str, Any], member_id: str) -> None:
+    """A personal (single-participant) bill must belong to the caller.
+
+    Creating or editing a bill into a personal bill for someone else
+    would hide it from its own owner, so it is rejected.
+    """
+    participants = split.get("participants") or []
+    if len(participants) == 1 and participants[0] != member_id:
+        raise ApiError("invalid", "a personal bill must belong to you")
+
+
+def _require_visible_bill(
+    data: store.StoreData, bill_id: str, member_id: str
+) -> store.BillRecord:
+    """The bill if the caller may see it, else ``not_found``.
+
+    Hidden personal bills answer exactly like missing ones so their
+    existence never leaks.
+    """
+    bill = bill_service.get_bill(data, bill_id)
+    if not bill_service.bill_visible_to(bill, member_id):
+        raise KeyError(bill_id)
+    return bill
+
+
 def _bill_payload(
     data: store.StoreData, bill: store.BillRecord, now: date
 ) -> dict[str, Any]:
@@ -121,14 +149,14 @@ def _bill_fields(
 async def bills_list(
     hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> dict[str, Any]:
-    """Every bill, allow-listed, with the shares of each participant."""
+    """The bills the caller may see (shared + own personal), with shares."""
     runtime = require_runtime(hass)
-    require_active_member(hass, connection)
+    member = require_active_member(hass, connection)
     now = today(hass)
     return {
         "bills": [
             _bill_payload(runtime.data, bill, now)
-            for bill in bill_service.list_bills(runtime.data)
+            for bill in bill_service.visible_bills(runtime.data, member["id"])
         ]
     }
 
@@ -149,14 +177,18 @@ async def bills_list(
 async def bills_create(
     hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> dict[str, Any]:
-    """Add a bill and create its current-month entries."""
+    """Add a bill and create its current-month entries.
+
+    A single-participant split creates the caller's personal bill.
+    """
     runtime = require_runtime(hass)
-    require_active_member(hass, connection)
+    member = require_active_member(hass, connection)
     one_off = msg["one_off"]
     amount = positive_pence(msg["amount"], "amount")
     frequency = frequency_name(msg.get("frequency"), one_off)
     anchor = iso_date(msg["anchor_date"], "anchor_date")
     _validate_split(runtime.data, msg["split"], amount)
+    _check_personal_owner(msg["split"], member["id"])
     now = today(hass)
 
     async with runtime.lock:
@@ -204,13 +236,15 @@ async def bills_update(
     created "after any bill change", not only at midnight.
     """
     runtime = require_runtime(hass)
-    require_active_member(hass, connection)
+    member = require_active_member(hass, connection)
     now = today(hass)
     async with runtime.lock:
         with service_errors():
-            current = bill_service.get_bill(runtime.data, msg["bill_id"])
+            current = _require_visible_bill(runtime.data, msg["bill_id"], member["id"])
             amount = msg.get("amount", current["amount"])
             fields = _bill_fields(msg, runtime.data, amount)
+            if "split" in fields:
+                _check_personal_owner(fields["split"], member["id"])
             bill = bill_service.update_bill(
                 runtime.data, msg["bill_id"], fields, msg["revision"]
             )
@@ -231,11 +265,12 @@ async def bills_end(
     schedule; overridden ones stay as history.
     """
     runtime = require_runtime(hass)
-    require_active_member(hass, connection)
+    member = require_active_member(hass, connection)
     end_date = iso_date(msg["end_date"], "end_date")
     now = today(hass)
     async with runtime.lock:
         with service_errors():
+            _require_visible_bill(runtime.data, msg["bill_id"], member["id"])
             bill = bill_service.end_bill(runtime.data, msg["bill_id"], end_date)
             entry_service.reconcile_bill_entries(runtime.data, bill, now)
         await runtime.store.async_save(runtime.data)
@@ -249,9 +284,10 @@ async def bills_delete(
 ) -> dict[str, Any]:
     """Delete a bill and its entries (plan §4)."""
     runtime = require_runtime(hass)
-    require_active_member(hass, connection)
+    member = require_active_member(hass, connection)
     async with runtime.lock:
         with service_errors():
+            _require_visible_bill(runtime.data, msg["bill_id"], member["id"])
             bill_service.delete_bill(runtime.data, msg["bill_id"])
         await runtime.store.async_save(runtime.data)
     _fire(hass)

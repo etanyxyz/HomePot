@@ -261,3 +261,45 @@ async def test_sensors_hold_no_private_data(
         assert state is not None
         assert state.state != "300000", entity_id
         assert "Salary" not in str(state.attributes), entity_id
+
+
+async def test_personal_bills_stay_out_of_household_sensors(
+    hass: HomeAssistant, household: Household
+) -> None:
+    """Personal bills are private to their owner (feedback round 3): no
+    sensor total or next-due entity may include them."""
+    await call(
+        household.alex,
+        {
+            "type": "homepot/bills/create",
+            "name": "Rent",
+            "category": "housing",
+            "amount": 10000,
+            "one_off": False,
+            "frequency": "monthly",
+            "anchor_date": "2027-03-20",
+            "split": equal_split(
+                [household.member_ids["alex"], household.member_ids["sam"]]
+            ),
+        },
+    )
+    await call(
+        household.alex,
+        {
+            "type": "homepot/bills/create",
+            "name": "Phone",
+            "category": "utility",
+            "amount": 3000,
+            "one_off": False,
+            "frequency": "monthly",
+            "anchor_date": "2027-03-18",
+            "split": equal_split([household.member_ids["alex"]]),
+        },
+    )
+    await publish(household, True)
+    await hass.async_block_till_done()
+    monthly = hass.states.get(find_entity(hass, "monthly_bills_total") or "")
+    assert monthly is not None and monthly.state == "10000"
+    next_due = hass.states.get(find_entity(hass, "next_bill_due") or "")
+    assert next_due is not None and next_due.state == "2027-03-20"
+    assert next_due.attributes.get("bill") == "Rent"

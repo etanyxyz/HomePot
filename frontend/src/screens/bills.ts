@@ -1,11 +1,12 @@
 /**
- * The Bills screen (plan §5, feedback round 2): the month's two charts
- * (by category and share per member), the list of every bill with the
- * member's own share, a month switcher and search/category/member
- * filters for the list.
+ * The Bills screen (plan §5, feedback round 2; feedback round 3): the
+ * month's two charts (by category and share per member), the list of
+ * every bill with the member's own share, a month switcher and
+ * search/category/member filters that drive both the charts and the
+ * list.
  *
  * The month's due occurrences live in the Calendar tab now; payment
- * state is not tracked.
+ * state is not tracked and there is no due-status badge.
  */
 
 import { LitElement, css, html, type TemplateResult } from "lit";
@@ -18,7 +19,7 @@ import "../charts/charts";
 import type { ScreenContext } from "../context";
 import { syncSelect } from "../forms";
 import { formatMoney } from "../money";
-import type { Bill } from "../types";
+import type { Bill, Entry } from "../types";
 
 const MONTH_NAMES = [
   "January",
@@ -379,17 +380,23 @@ export class ScreenBills extends LitElement {
   }
 
   /**
-   * The viewed month at a glance (plan §5 charts): a donut by category
-   * and a bar per member share, both computed from the month's entries
-   * (household-level; the list filters do not apply). The tables in
-   * the collapsed details are the charts' text alternative.
+   * The viewed month at a glance (plan §5 charts, feedback round 3): a
+   * donut by category and a bar per member share, both computed from
+   * the entries matching the active search/category/member filters.
+   * The tables in the collapsed details are the charts' text
+   * alternative.
    */
-  private atGlance(year: number, month: number): TemplateResult {
+  private atGlance(
+    year: number,
+    month: number,
+    entries: Entry[],
+    filtersActive: boolean,
+  ): TemplateResult {
     const ctx = this.ctx;
     if (ctx === null) {
       return html``;
     }
-    const { entries, roster } = ctx.store.state;
+    const { roster } = ctx.store.state;
     const byCategory = new Map<string, number>();
     const byMember = new Map<string, number>();
     for (const entry of entries) {
@@ -400,8 +407,15 @@ export class ScreenBills extends LitElement {
       }
       byCategory.set(entry.category, (byCategory.get(entry.category) ?? 0) + total);
     }
+    const heading = `${MONTH_NAMES[month - 1]} ${year} at a glance${filtersActive ? " · filtered" : ""}`;
     if (byCategory.size === 0) {
-      return html``;
+      if (!filtersActive) {
+        return html``;
+      }
+      return html`
+        <h2>${heading}</h2>
+        <div class="empty"><p>No matching bills.</p></div>
+      `;
     }
     const categories = [...byCategory.entries()].sort(
       (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
@@ -422,7 +436,7 @@ export class ScreenBills extends LitElement {
       }
     }
     return html`
-      <h2>${MONTH_NAMES[month - 1]} ${year} at a glance</h2>
+      <h2>${heading}</h2>
       <div class="glance">
         <section aria-label="Spending by category">
           <h3>By category</h3>
@@ -511,6 +525,17 @@ export class ScreenBills extends LitElement {
       this.matchesFilters(bill.name, bill.category, bill.split.participants),
     );
     const { year, month } = state.month;
+    const billById = new Map(state.bills.map((bill) => [bill.id, bill]));
+    const filteredEntries = state.entries.filter((entry) => {
+      const bill = billById.get(entry.bill_id);
+      return this.matchesFilters(
+        bill?.name ?? entry.name,
+        bill?.category ?? entry.category,
+        bill?.split.participants ?? Object.keys(entry.shares),
+      );
+    });
+    const filtersActive =
+      this.search.trim() !== "" || this.categoryFilter !== "" || this.memberFilter !== "";
     return html`
       <div class="toolbar">
         <input
@@ -565,7 +590,7 @@ export class ScreenBills extends LitElement {
       ${
         state.loading
           ? html`<p role="status">Loading…</p>`
-          : html`${this.atGlance(year, month)}
+          : html`${this.atGlance(year, month, filteredEntries, filtersActive)}
 
               <h2>Bills</h2>
               ${

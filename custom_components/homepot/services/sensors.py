@@ -1,10 +1,12 @@
 """Household-level sensor figures (plan §6).
 
-Every figure here is household-level — bills, the next due date, joint
-goals — so publishing them as HA entities leaks no private data (plan
-§1 rule 5, §6: "Create no sensor from private data"). Money is integer
-pence throughout; the sensor entities are a thin presentation layer
-over these pure functions.
+Every figure here is household-level — shared bills, the next shared
+due date, joint goals — so publishing them as HA entities leaks no
+private data (plan §1 rule 5, §6: "Create no sensor from private
+data"). Personal bills are private to their owner (feedback round 3)
+and are excluded from all of these figures. Money is integer pence
+throughout; the sensor entities are a thin presentation layer over
+these pure functions.
 
 "Active recurring bill" matches the Budget view (plan §4): recurring,
 and active for the current month (see ``services.bills``). One-offs
@@ -33,6 +35,8 @@ def monthly_bills_total(data: StoreData, today: date) -> int:
     for bill in bill_service.active_recurring_bills(data, today):
         if bill["frequency"] is None:  # filtered upstream; keep mypy happy
             continue
+        if bill_service.personal_owner(bill) is not None:
+            continue  # personal bills never reach household sensors
         frequency = frequency_from_name(bill["frequency"])
         total += recurring_monthly_average_pence(bill["amount"], frequency)
     return total
@@ -49,6 +53,8 @@ def yearly_bills_total(data: StoreData, today: date) -> int:
     for bill in bill_service.active_recurring_bills(data, today):
         if bill["frequency"] is None:  # filtered upstream; keep mypy happy
             continue
+        if bill_service.personal_owner(bill) is not None:
+            continue  # personal bills never reach household sensors
         frequency = frequency_from_name(bill["frequency"])
         total += annual_pence(bill["amount"], frequency)
     return total
@@ -57,10 +63,14 @@ def yearly_bills_total(data: StoreData, today: date) -> int:
 def next_bill_due(data: StoreData, today: date) -> tuple[str, str] | None:
     """The soonest upcoming due date as ``(date, bill name)``.
 
-    ``None`` when no entry falls due today or later.
+    ``None`` when no entry falls due today or later. Personal bills are
+    excluded so their names never reach a household entity.
     """
     best: tuple[date, str] | None = None
     for entry in data["entries"].values():
+        bill = data["bills"].get(entry["bill_id"])
+        if bill is not None and bill_service.personal_owner(bill) is not None:
+            continue
         due = date.fromisoformat(entry["due_date"])
         if due < today:
             continue

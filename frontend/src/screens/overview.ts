@@ -1,8 +1,11 @@
 /**
- * The Overview screen (plan §5): the pot, this month's due list, goal
- * rings and anything needing review — plus the category donut and the
- * twelve-month trends. Household-level data only: no income figures
- * appear here (plan §1 privacy rules; those live on My money).
+ * The Overview screen (plan §5, feedback round 3): a Shared | Personal
+ * toggle switches the pot, due list, category donut and twelve-month
+ * trends. The shared view covers shared bills only (household totals);
+ * the personal view covers the caller's own expenses — their share of
+ * shared bills plus their own personal bills. The toggle remembers the
+ * last choice in the browser. No income figures appear here (plan §1
+ * privacy rules; those live on My money).
  *
  * Every chart ships with a table alternative in a collapsed
  * ``<details>`` (plan §5), and the charts themselves carry an
@@ -10,16 +13,20 @@
  */
 
 import { LitElement, css, html, type TemplateResult } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { customElement, property, state } from "lit/decorators.js";
 
 import { categoryColor, FILLS } from "../charts/palette";
 // Side-effect imports register the chart elements.
 import "../charts/charts";
 import "../charts/pot";
 import type { ScreenContext } from "../context";
-import { daysFromNowIso, todayIso } from "../dates";
 import { formatMoney } from "../money";
-import type { Entry, Goal } from "../types";
+import type { Entry, Goal, PotCategory, TrendMonth } from "../types";
+
+/** Local-storage key remembering the Overview scope (feedback round 3). */
+const SCOPE_STORAGE_KEY = "homepot.overview.scope";
+
+type OverviewScope = "shared" | "personal";
 
 const MONTH_NAMES = [
   "January",
@@ -141,13 +148,38 @@ export class ScreenOverview extends LitElement {
       border: 1px solid var(--divider-color);
       white-space: nowrap;
     }
-    .badge.overdue {
-      color: var(--error-color, #b4436c);
-      border-color: var(--error-color, #b4436c);
-    }
-    .badge.soon {
+    .badge.check {
       color: var(--warning-color, #c77f1a);
       border-color: var(--warning-color, #c77f1a);
+    }
+    .scope-toggle {
+      display: inline-flex;
+      gap: 4px;
+      margin: 0 0 12px;
+      padding: 3px;
+      border: 1px solid var(--divider-color);
+      border-radius: 10px;
+      background: var(--card-background-color);
+    }
+    .scope-toggle button {
+      min-height: 36px;
+      padding: 0 16px;
+      font: inherit;
+      font-size: 0.875rem;
+      color: var(--primary-text-color);
+      background: transparent;
+      border: none;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .scope-toggle button[aria-pressed="true"] {
+      background: var(--primary-color, #1f6f8b);
+      color: var(--text-primary-color, #fff);
+      font-weight: 500;
+    }
+    .scope-toggle button:focus-visible {
+      outline: 2px solid var(--primary-color, #2a7d99);
+      outline-offset: 1px;
     }
     .review {
       border-color: var(--warning-color, #c77f1a);
@@ -251,12 +283,39 @@ export class ScreenOverview extends LitElement {
   @property({ attribute: false })
   ctx: ScreenContext | null = null;
 
+  @state()
+  private scope: OverviewScope = "shared";
+
   private unsubscribe: (() => void) | null = null;
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    try {
+      const saved = localStorage.getItem(SCOPE_STORAGE_KEY);
+      if (saved === "shared" || saved === "personal") {
+        this.scope = saved;
+      }
+    } catch {
+      // Storage can be unavailable (private mode); default to Shared.
+    }
+  }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.unsubscribe?.();
     this.unsubscribe = null;
+  }
+
+  private setScope(scope: OverviewScope): void {
+    if (this.scope === scope) {
+      return;
+    }
+    this.scope = scope;
+    try {
+      localStorage.setItem(SCOPE_STORAGE_KEY, scope);
+    } catch {
+      // Remembering the choice is a convenience, never required.
+    }
   }
 
   override willUpdate(changed: Map<PropertyKey, unknown>): void {
@@ -267,20 +326,12 @@ export class ScreenOverview extends LitElement {
 
   private renderEntry(entry: Entry, memberId: string): TemplateResult {
     const share = entry.shares[memberId] ?? 0;
-    let badge: TemplateResult;
-    if (entry.due_date < todayIso()) {
-      badge = html`<span class="badge overdue">Overdue</span>`;
-    } else if (entry.due_date <= daysFromNowIso(7)) {
-      badge = html`<span class="badge soon">Due soon</span>`;
-    } else {
-      badge = html`<span class="badge">Due</span>`;
-    }
+    // No due-status badges (feedback round 3): name, date and amount only.
     return html`
       <li class="row">
         <span class="name">${entry.name}</span>
         <span class="meta">${entry.due_date}</span>
         <span class="meta">${formatMoney(share)}</span>
-        ${badge}
       </li>
     `;
   }
@@ -321,14 +372,43 @@ export class ScreenOverview extends LitElement {
       return html`<div class="empty"><p>HomePot is turned off for you.</p></div>`;
     }
     const pot = state.pot;
+    const scope = this.scope;
+    const personal = pot?.personal ?? null;
     const memberId = session?.member?.id ?? "";
     const monthLabel = pot !== null ? `${MONTH_NAMES[pot.month - 1]} ${pot.year}` : "This month";
-    const entries = [...state.entries].sort((a, b) => a.due_date.localeCompare(b.due_date));
+    const personalBillIds = new Set(
+      state.bills.filter((bill) => bill.split.participants.length === 1).map((bill) => bill.id),
+    );
+    // Shared scope lists shared bills only; personal scope is the
+    // caller's own expenses, so it keeps every bill they can see.
+    const entries = [...state.entries]
+      .filter((entry) => scope === "personal" || !personalBillIds.has(entry.bill_id))
+      .sort((a, b) => a.due_date.localeCompare(b.due_date));
     const goals = state.goals.filter((goal) => !goal.archived);
-    const categories = pot?.categories ?? [];
+    const categories: PotCategory[] =
+      scope === "shared"
+        ? (pot?.categories ?? [])
+        : (personal?.categories ?? []).map((row) => ({
+            category: row.category,
+            total: row.total,
+            share: row.total,
+          }));
+    const potTotal = scope === "shared" ? (pot?.total ?? 0) : (personal?.total ?? 0);
+    const potShare = scope === "shared" ? (pot?.share ?? 0) : (personal?.total ?? 0);
+    const review = scope === "shared" ? (pot?.needs_review ?? []) : (personal?.needs_review ?? []);
+    const trends: TrendMonth[] =
+      scope === "shared"
+        ? state.trends
+        : state.trends.map((month) => ({
+            year: month.year,
+            month: month.month,
+            total: month.personal?.total ?? 0,
+            by_category: month.personal?.by_category ?? {},
+          }));
     const trendCategories = [
-      ...new Set(state.trends.flatMap((month) => Object.keys(month.by_category))),
+      ...new Set(trends.flatMap((month) => Object.keys(month.by_category))),
     ].sort();
+    const potTitle = scope === "shared" ? "The pot" : "Your pot";
     return html`
       ${
         state.error !== null
@@ -338,21 +418,43 @@ export class ScreenOverview extends LitElement {
             </p>`
           : ""
       }
+      <div class="scope-toggle" role="group" aria-label="Expense scope">
+        <button
+          type="button"
+          aria-pressed=${scope === "shared"}
+          @click=${() => this.setScope("shared")}
+        >
+          Shared
+        </button>
+        <button
+          type="button"
+          aria-pressed=${scope === "personal"}
+          @click=${() => this.setScope("personal")}
+        >
+          Personal
+        </button>
+      </div>
       ${
         state.loading && pot === null
           ? html`<p role="status">Loading…</p>`
           : html`<div class="grid">
-              <section class="card" aria-label="The pot">
-                <h2>The pot — ${monthLabel}</h2>
-                <hp-pot .categories=${categories} .total=${pot?.total ?? 0}></hp-pot>
+              <section class="card" aria-label=${potTitle}>
+                <h2>${potTitle} — ${monthLabel}</h2>
+                <hp-pot .name=${potTitle} .categories=${categories} .total=${potTotal}></hp-pot>
                 ${
-                  pot !== null && pot.total > 0
+                  pot !== null && potTotal > 0
                     ? html`<p class="pot-figure">
-                          <span class="big">${formatMoney(pot.total)}</span>
-                          <span class="sub">total bills this month</span>
+                          <span class="big">${formatMoney(potTotal)}</span>
+                          <span class="sub">
+                            ${
+                              scope === "shared"
+                                ? "shared bills this month"
+                                : "your share of all bills this month"
+                            }
+                          </span>
                         </p>
                         <ul class="pot-legend">
-                          ${pot.categories.map(
+                          ${categories.map(
                             (row) => html`
                               <li>
                                 <span
@@ -367,36 +469,69 @@ export class ScreenOverview extends LitElement {
                         </ul>
                         <details>
                           <summary>Table view</summary>
-                          <table>
-                            <thead>
-                              <tr>
-                                <th scope="col">Category</th>
-                                <th scope="col" class="num">Total</th>
-                                <th scope="col" class="num">Your share</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              ${pot.categories.map(
-                                (row) => html`
-                                  <tr>
-                                    <td>${row.category}</td>
-                                    <td class="num">${formatMoney(row.total)}</td>
-                                    <td class="num">${formatMoney(row.share)}</td>
-                                  </tr>
-                                `,
-                              )}
-                            </tbody>
-                            <tfoot>
-                              <tr>
-                                <th scope="row">Total</th>
-                                <td class="num">${formatMoney(pot.total)}</td>
-                                <td class="num">${formatMoney(pot.share)}</td>
-                              </tr>
-                            </tfoot>
-                          </table>
+                          ${
+                            scope === "shared"
+                              ? html`<table>
+                                  <thead>
+                                    <tr>
+                                      <th scope="col">Category</th>
+                                      <th scope="col" class="num">Total</th>
+                                      <th scope="col" class="num">Your share</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    ${categories.map(
+                                      (row) => html`
+                                        <tr>
+                                          <td>${row.category}</td>
+                                          <td class="num">${formatMoney(row.total)}</td>
+                                          <td class="num">${formatMoney(row.share)}</td>
+                                        </tr>
+                                      `,
+                                    )}
+                                  </tbody>
+                                  <tfoot>
+                                    <tr>
+                                      <th scope="row">Total</th>
+                                      <td class="num">${formatMoney(potTotal)}</td>
+                                      <td class="num">${formatMoney(potShare)}</td>
+                                    </tr>
+                                  </tfoot>
+                                </table>`
+                              : html`<table>
+                                  <thead>
+                                    <tr>
+                                      <th scope="col">Category</th>
+                                      <th scope="col" class="num">Your share</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    ${categories.map(
+                                      (row) => html`
+                                        <tr>
+                                          <td>${row.category}</td>
+                                          <td class="num">${formatMoney(row.total)}</td>
+                                        </tr>
+                                      `,
+                                    )}
+                                  </tbody>
+                                  <tfoot>
+                                    <tr>
+                                      <th scope="row">Total</th>
+                                      <td class="num">${formatMoney(potTotal)}</td>
+                                    </tr>
+                                  </tfoot>
+                                </table>`
+                          }
                         </details>`
                     : html`<div class="empty">
-                        <p>No bills this month.</p>
+                        <p>
+                          ${
+                            scope === "shared"
+                              ? "No shared bills this month."
+                              : "No bills this month."
+                          }
+                        </p>
                         <p>
                           <button class="link" @click=${() => ctx.navigate("/homepot/bills/new")}>
                             Add a bill
@@ -423,15 +558,15 @@ export class ScreenOverview extends LitElement {
               </section>
 
               ${
-                pot !== null && pot.needs_review.length > 0
+                review.length > 0
                   ? html`<section class="card review" aria-label="Needs review">
                       <h2>Needs review</h2>
                       <ul>
-                        ${pot.needs_review.map(
+                        ${review.map(
                           (bill) =>
                             html`<li class="row">
                               <span class="name">${bill.name}</span>
-                              <span class="badge soon">Check split</span>
+                              <span class="badge check">Check split</span>
                             </li>`,
                         )}
                       </ul>
@@ -479,10 +614,7 @@ export class ScreenOverview extends LitElement {
 
               <section class="card" aria-label="Last twelve months">
                 <h2>Last 12 months</h2>
-                <hp-stacked-bars
-                  .months=${state.trends}
-                  .categories=${trendCategories}
-                ></hp-stacked-bars>
+                <hp-stacked-bars .months=${trends} .categories=${trendCategories}></hp-stacked-bars>
                 ${
                   trendCategories.length > 0
                     ? html`<ul class="legend">
@@ -510,7 +642,7 @@ export class ScreenOverview extends LitElement {
                       </tr>
                     </thead>
                     <tbody>
-                      ${state.trends.map((month) => {
+                      ${trends.map((month) => {
                         const breakdown = Object.entries(month.by_category)
                           .map(([category, value]) => `${category} ${formatMoney(value)}`)
                           .join(", ");

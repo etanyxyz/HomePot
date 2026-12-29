@@ -6,6 +6,48 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-29
+
+Owner feedback round 3: no bill due-status badges, a Shared | Personal
+Overview, private personal bills, and Bills filters that drive the
+charts.
+
+### Added
+
+- **Shared | Personal Overview toggle** (remembered in the browser):
+  Shared shows shared bills only — the pot total by category, due list,
+  category donut and twelve-month trends. Personal shows your own
+  expenses — your share of all bills (shared bills plus your own
+  personal bills) — in the same cards. Personal bills stay out of the
+  shared pot and shared trends.
+- **Personal bills**: a bill whose split has only one participant is
+  that member's personal bill and is private to them everywhere —
+  listings, calendar, month entries, summaries, trends, sensors,
+  reminders and entry edits; another member sees it as not found. A
+  member cannot create or assign a personal bill for someone else.
+  Existing shared bills stay shared.
+- **Personal pot table view** with a Your share column; the shared pot
+  keeps Category | Total | Your share.
+
+### Changed
+
+- **Bill due-status badges removed** from the Overview due list: no
+  Overdue, Due soon or plain Due chips — each row shows name, date and
+  amount. Goal overdue badges and due-date reminders are unchanged.
+- **Bills filters drive the charts**: search, category and member
+  filters now apply to both the By category donut and Share per member
+  bars (plus their table alternatives). The member filter matches bills
+  where they are a participant and shows every participant's share of
+  those bills. The heading shows "· filtered" when a filter is active,
+  and matching nothing shows "No matching bills.".
+- Household sensors cover shared bills only (personal bills never
+  publish); reminder privacy follows the same visibility rules.
+
+### Fixed
+
+- Bills tab filters previously affected only the bill list and left the
+  charts unfiltered.
+
 ## [1.2.0] - 2026-12-29
 
 Owner feedback round 3: the pot redesigned as a glass jar, and the

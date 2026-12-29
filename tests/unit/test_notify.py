@@ -13,7 +13,13 @@ from custom_components.homepot.notify import (
     format_pence,
     reminder_key,
 )
-from custom_components.homepot.store import EntryRecord, MemberRecord, StoreData
+from custom_components.homepot.store import (
+    BillRecord,
+    EntryRecord,
+    MemberRecord,
+    SplitRecord,
+    StoreData,
+)
 
 NOW = datetime(2027, 3, 15, 12, 0, tzinfo=UTC)
 TODAY = date(2027, 3, 15)
@@ -138,6 +144,44 @@ def test_overdue_entry_is_still_chased() -> None:
     add_member(data, "alex")
     add_entry(data, "old", "alex", date(2027, 3, 1))  # past due
     assert due_ids(data) == [("alex", ["old"])]
+
+
+def add_bill(
+    data: StoreData,
+    bill_id: str,
+    participants: list[str],
+) -> BillRecord:
+    split: SplitRecord = {"method": "equal", "participants": participants, "values": []}
+    bill: BillRecord = {
+        "id": bill_id,
+        "name": "Bill",
+        "category": "housing",
+        "amount": 10000,
+        "one_off": False,
+        "frequency": "monthly",
+        "anchor_date": "2027-01-01",
+        "end_date": None,
+        "split": split,
+        "needs_review": False,
+        "notes": "",
+        "created": "2027-01-01",
+        "revision": 1,
+    }
+    data["bills"][bill_id] = bill
+    return bill
+
+
+def test_personal_bill_reminder_is_private_to_its_owner() -> None:
+    """A personal bill's reminder only reaches its owner (feedback
+    round 3), even if an overridden entry lists someone else."""
+    data = empty_data()
+    add_member(data, "alex")
+    add_member(data, "sam")
+    add_bill(data, "phone", ["alex"])
+    entry = add_entry(data, "e1", "alex", date(2027, 3, 16))
+    entry["bill_id"] = "phone"
+    entry["shares"] = {"alex": 10000, "sam": 10000}
+    assert due_ids(data) == [("alex", ["e1"])]
 
 
 def test_member_not_in_shares_is_not_chased() -> None:

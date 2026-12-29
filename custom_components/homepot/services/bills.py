@@ -1,8 +1,12 @@
 """Bill records (plan §3 data model, §4 entries and history).
 
-Bills and their splits are visible to every active member (plan §1 rule
-2). A bill carries its split, a ``needs_review`` flag and the month it was
-created — the backfill floor for its entries (plan §4).
+Shared bills — two or more participants in the split — are visible to
+every active member (plan §1 rule 2). A bill whose split has exactly one
+participant is that member's *personal* bill and is private to them
+(feedback round 3): hidden from other members' listings, calendar,
+summaries and sensors. A bill carries its split, a ``needs_review`` flag
+and the month it was created — the backfill floor for its entries
+(plan §4).
 """
 
 from __future__ import annotations
@@ -30,8 +34,38 @@ BILL_FIELDS: Final[frozenset[str]] = frozenset(
 
 
 def list_bills(data: StoreData) -> list[BillRecord]:
-    """All bills — visible to every member (plan §1 rule 2)."""
+    """All bills, including other members' personal bills (internal only)."""
     return list(data["bills"].values())
+
+
+def personal_owner(bill: BillRecord) -> str | None:
+    """The member id of a personal bill, or ``None`` for a shared bill.
+
+    Classification is automatic (feedback round 3): a bill whose split
+    has exactly one participant belongs to that participant; two or more
+    participants make it a shared household bill. A stored bill cannot
+    have zero participants (creation requires at least one).
+    """
+    participants = bill["split"]["participants"]
+    if len(participants) == 1:
+        return participants[0]
+    return None
+
+
+def bill_visible_to(bill: BillRecord, member_id: str) -> bool:
+    """Whether ``member_id`` may see ``bill``.
+
+    Shared bills are visible to every active member; a personal bill is
+    visible only to its owner.
+    """
+    owner = personal_owner(bill)
+    return owner is None or owner == member_id
+
+
+def visible_bills(data: StoreData, member_id: str) -> list[BillRecord]:
+    """The bills one member may see: all shared bills plus their own
+    personal bills."""
+    return [bill for bill in data["bills"].values() if bill_visible_to(bill, member_id)]
 
 
 def active_recurring_bills(data: StoreData, on_date: date) -> list[BillRecord]:

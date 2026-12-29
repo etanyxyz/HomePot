@@ -47,6 +47,7 @@ def add_bill(
     frequency: str | None = "monthly",
     anchor: date = date(2027, 1, 1),
     end_date: date | None = None,
+    participants: list[str] | None = None,
 ) -> BillRecord:
     bill: BillRecord = {
         "id": bill_id,
@@ -57,7 +58,7 @@ def add_bill(
         "frequency": frequency,
         "anchor_date": anchor.isoformat(),
         "end_date": end_date.isoformat() if end_date else None,
-        "split": equal_split(["m1", "m2"]),
+        "split": equal_split(participants or ["m1", "m2"]),
         "needs_review": False,
         "notes": "",
         "created": date(2027, 1, 1).isoformat(),
@@ -184,6 +185,22 @@ def test_yearly_total_uses_exact_annuals() -> None:
     assert sensor_service.yearly_bills_total(data, TODAY) == 1200000 + 12000
 
 
+def test_totals_exclude_personal_bills() -> None:
+    """Personal bills are private to their owner (feedback round 3) and
+    never enter household sensors."""
+    data = empty_data()
+    add_bill(data, "rent", amount=100000, frequency="monthly")
+    add_bill(
+        data,
+        "phone",
+        amount=30000,
+        frequency="monthly",
+        participants=["m1"],  # m1's personal bill
+    )
+    assert sensor_service.monthly_bills_total(data, TODAY) == 100000
+    assert sensor_service.yearly_bills_total(data, TODAY) == 1200000
+
+
 # --- next bill due -------------------------------------------------------------
 
 
@@ -205,6 +222,25 @@ def test_next_bill_due_none_when_nothing_upcoming() -> None:
     data = empty_data()
     add_entry(data, "past", date(2027, 3, 1), shares={"m1": 1000})
     assert sensor_service.next_bill_due(data, TODAY) is None
+
+
+def test_next_bill_due_skips_personal_bills() -> None:
+    """A personal bill's name must never reach a household sensor."""
+    data = empty_data()
+    add_bill(
+        data,
+        "phone",
+        amount=30000,
+        frequency="monthly",
+        participants=["m1"],
+    )
+    entry = add_entry(data, "phone", date(2027, 3, 18), shares={"m1": 30000})
+    entry["bill_id"] = "phone"
+    add_entry(data, "shared", date(2027, 3, 25), shares={"m1": 500, "m2": 500})
+    assert sensor_service.next_bill_due(data, TODAY) == (
+        "2027-03-25",
+        "Bill shared",
+    )
 
 
 # --- goal progress -------------------------------------------------------------

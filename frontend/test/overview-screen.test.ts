@@ -4,13 +4,13 @@
  * alternatives for the charts.
  */
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { HomePotStore } from "../src/store";
 import type { PanelHass } from "../src/api";
 import type { ScreenContext } from "../src/context";
-import { daysFromNowIso, todayIso } from "../src/dates";
 import type {
+  Bill,
   Entry,
   Goal,
   HouseholdPot,
@@ -49,6 +49,31 @@ function pot(overrides: Partial<HouseholdPot> = {}): HouseholdPot {
     total: 100_000,
     share: 50_000,
     needs_review: [],
+    personal: {
+      categories: [{ category: "housing", total: 50_000 }],
+      total: 50_000,
+      needs_review: [],
+    },
+    ...overrides,
+  };
+}
+
+function bill(overrides: Partial<Bill> = {}): Bill {
+  return {
+    id: "b1",
+    name: "Rent",
+    category: "housing",
+    amount: 100_000,
+    one_off: false,
+    frequency: "monthly",
+    anchor_date: "2027-03-01",
+    end_date: null,
+    split: { method: "equal", participants: ["a", "b"], values: [] },
+    needs_review: false,
+    notes: "",
+    created: "2027-03-01",
+    revision: 1,
+    shares: { a: 50_000, b: 50_000 },
     ...overrides,
   };
 }
@@ -57,7 +82,7 @@ function entry(overrides: Partial<Entry> = {}): Entry {
   return {
     id: "e1",
     bill_id: "b1",
-    due_date: todayIso(),
+    due_date: "2027-03-10",
     name: "Rent",
     category: "housing",
     amount: 100_000,
@@ -143,6 +168,11 @@ function tag(el: ScreenOverview, name: string): Element | null {
   return el.shadowRoot?.querySelector(name) ?? null;
 }
 
+afterEach(() => {
+  localStorage.clear();
+  document.body.innerHTML = "";
+});
+
 describe("overview screen", () => {
   it("shows the membership guards", async () => {
     const el = await screen((s) => {
@@ -166,7 +196,7 @@ describe("overview screen", () => {
     const content = text(el);
     expect(content).toContain("The pot — March 2027");
     expect(content).toContain("£1,000.00");
-    expect(content).toContain("total bills this month");
+    expect(content).toContain("shared bills this month");
     expect(tag(el, "hp-pot")).not.toBeNull();
     // The legend row lists each category with its amount.
     const legend = el.shadowRoot!.querySelector(".pot-legend");
@@ -190,12 +220,18 @@ describe("overview screen", () => {
     expect(content).not.toContain("paid");
   });
 
-  it("offers the next action when there are no bills this month", async () => {
+  it("offers the next action when there are no shared bills this month", async () => {
     const el = await screen((s) => {
-      s.state.pot = pot({ categories: [], total: 0, share: 0 });
+      s.state.pot = pot({
+        categories: [],
+        total: 0,
+        share: 0,
+        personal: { categories: [], total: 0, needs_review: [] },
+      });
     });
-    expect(text(el)).toContain("No bills this month.");
-    expect(tag(el, "button")?.textContent).toContain("Add a bill");
+    expect(text(el)).toContain("No shared bills this month.");
+    const buttons = [...el.shadowRoot!.querySelectorAll("button")];
+    expect(buttons.some((b) => b.textContent?.includes("Add a bill"))).toBe(true);
   });
 
   it("lists the needs-review bills with guidance", async () => {
@@ -209,26 +245,120 @@ describe("overview screen", () => {
     expect(content).toContain("fell back to an equal split");
   });
 
-  it("badges the due list by date status, never by colour alone", async () => {
+  it("lists due entries in due-date order without status badges", async () => {
     const el = await screen((s) => {
       s.state.entries = [
-        entry({ id: "overdue", name: "Late one", due_date: daysFromNowIso(-2) }),
-        entry({ id: "soon", name: "Soon one", due_date: daysFromNowIso(3) }),
-        entry({ id: "later", name: "Later one", due_date: daysFromNowIso(30) }),
+        entry({ id: "late", name: "Late one", due_date: "2027-03-10" }),
+        entry({ id: "soon", name: "Soon one", due_date: "2027-03-12" }),
+        entry({ id: "later", name: "Later one", due_date: "2027-03-30" }),
       ];
     });
     const content = text(el);
-    expect(content).toContain("Overdue");
-    expect(content).toContain("Due soon");
-    expect(content).toContain("Due");
+    // Due-status badges are gone entirely (feedback round 3).
+    expect(content).not.toContain("Overdue");
+    expect(content).not.toContain("Due soon");
+    const dueCard = el.shadowRoot!.querySelector('section[aria-label="Due this month"]');
+    expect(dueCard?.querySelectorAll(".badge")).toHaveLength(0);
     // Payment state is not tracked (feedback round 2).
     expect(content).not.toContain("Paid");
     expect(content).not.toContain("Skipped");
-    // Sorted by due date: the overdue entry precedes the future ones.
-    const names = [...el.shadowRoot!.querySelectorAll("li.row .name")].map((n) =>
-      (n.textContent ?? "").trim(),
+    // Sorted by due date: the earliest entry precedes the later ones.
+    const names = [
+      ...el.shadowRoot!.querySelectorAll('section[aria-label="Due this month"] li.row .name'),
+    ].map((n) => (n.textContent ?? "").trim());
+    expect(names).toEqual(["Late one", "Soon one", "Later one"]);
+  });
+
+  it("switches pot, due list, donut and trends between shared and personal", async () => {
+    const sharedPot = pot({
+      personal: {
+        categories: [
+          { category: "housing", total: 50_000 },
+          { category: "utility", total: 30_000 },
+        ],
+        total: 80_000,
+        needs_review: [],
+      },
+    });
+    const trend: TrendMonth = {
+      year: 2027,
+      month: 3,
+      total: 100_000,
+      by_category: { housing: 100_000 },
+      personal: {
+        total: 80_000,
+        by_category: { housing: 50_000, utility: 30_000 },
+      },
+    };
+    const el = await screen((s) => {
+      s.state.pot = sharedPot;
+      s.state.bills = [
+        bill(),
+        bill({
+          id: "b2",
+          name: "Phone",
+          category: "utility",
+          amount: 30_000,
+          split: { method: "equal", participants: ["a"], values: [] },
+          shares: { a: 30_000 },
+        }),
+      ];
+      s.state.entries = [
+        entry(),
+        entry({
+          id: "e2",
+          bill_id: "b2",
+          name: "Phone",
+          category: "utility",
+          amount: 30_000,
+          shares: { a: 30_000 },
+        }),
+      ];
+      s.state.trends = [trend];
+    });
+    // Shared is the default: shared bills only, shared totals.
+    expect(text(el)).toContain("The pot — March 2027");
+    expect(text(el)).toContain("shared bills this month");
+    expect(text(el)).not.toContain("Phone");
+    const sharedTable = el.shadowRoot!.querySelector("details table");
+    const sharedHeads = [...(sharedTable?.querySelectorAll("thead th") ?? [])].map((th) =>
+      (th.textContent ?? "").trim(),
     );
-    expect(names.indexOf("Late one")).toBeLessThan(names.indexOf("Soon one"));
+    expect(sharedHeads).toEqual(["Category", "Total", "Your share"]);
+
+    // Switch to Personal: your share of all bills, including your own
+    // personal bill.
+    const personalButton = [...el.shadowRoot!.querySelectorAll(".scope-toggle button")].find(
+      (b) => b.textContent?.trim() === "Personal",
+    ) as HTMLButtonElement;
+    personalButton.click();
+    await el.updateComplete;
+    await el.updateComplete;
+    const personal = text(el);
+    expect(personal).toContain("Your pot — March 2027");
+    expect(personal).toContain("£800.00");
+    expect(personal).toContain("your share of all bills this month");
+    expect(personal).toContain("Phone");
+    const personalTable = el.shadowRoot!.querySelector("details table");
+    const personalHeads = [...(personalTable?.querySelectorAll("thead th") ?? [])].map((th) =>
+      (th.textContent ?? "").trim(),
+    );
+    expect(personalHeads).toEqual(["Category", "Your share"]);
+    const personalCells = [...(personalTable?.querySelectorAll("tbody td") ?? [])].map((td) =>
+      (td.textContent ?? "").trim(),
+    );
+    expect(personalCells).toEqual(["housing", "£500.00", "utility", "£300.00"]);
+    const donut = el.shadowRoot!.querySelector("hp-donut") as unknown as {
+      values: number[];
+    } | null;
+    expect(donut?.values).toEqual([50_000, 30_000]);
+    // The choice is remembered for the next visit.
+    expect(localStorage.getItem("homepot.overview.scope")).toBe("personal");
+
+    const again = await screen((s) => {
+      s.state.pot = sharedPot;
+    });
+    expect(text(again)).toContain("Your pot — March 2027");
   });
 
   it("shows a ring per visible goal and hides archived ones", async () => {
