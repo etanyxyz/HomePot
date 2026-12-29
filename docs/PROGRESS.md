@@ -944,7 +944,8 @@ investigating them turned up two plan §4 gaps as well.
 ### Sandbox state after this session
 
 - Build deployed to the sandbox; Marketplace update to `v1.0.1`
-  verified after the tag (recorded in `docs/TESTING.md`).
+  verified after the tag (record `v1.0.1 @ eb3bf3d`; detail in
+  `docs/TESTING.md`).
 - Household data unchanged (etany + Partner, two bills, two entries,
   India Trip goal); the throwaway check user was erased; logs clean
   apart from the standing custom-integration warning.

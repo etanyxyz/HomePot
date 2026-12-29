@@ -731,3 +731,13 @@ logs."* — **22/22 checks, JOURNEY PASSED**
   **£995.00** (was £1,600.00); monthly sensor **£1,115.00** (was £0).
 - Bills list shares: Rent etany £545.00 / Partner £450.00;
   Electricity + Gas £60.00 each.
+
+### Marketplace update
+
+- `v1.0.1` was installed over the sandbox through the Marketplace
+  WebSocket API (`marketplace/repository/refresh` +
+  `marketplace/repository/install` with `version: "v1.0.1"`); after a
+  restart the Marketplace record shows `version_installed: "v1.0.1",
+  installed_commit: "eb3bf3d"`, the on-disk manifest reads `1.0.1`,
+  the served bundle carries the new UI, the panel answers 200, the
+  logs stay clean and the household data is intact.
