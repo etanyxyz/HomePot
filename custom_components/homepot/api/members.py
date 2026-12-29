@@ -9,6 +9,7 @@ from homeassistant.components.websocket_api.connection import ActiveConnection
 from homeassistant.core import HomeAssistant
 
 from .. import store
+from ..services import entries as entry_service
 from ..services import members as member_service
 from ..services.members import member_by_ha_user
 from .auth import (
@@ -18,6 +19,7 @@ from .auth import (
     api_command,
     member_view,
     require_runtime,
+    today,
 )
 from .session import EVENT_CHANGED
 
@@ -61,7 +63,12 @@ async def members_list(
 async def members_set_active(
     hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> dict[str, Any]:
-    """Turn a member on or off; the first activation creates the member."""
+    """Turn a member on or off; the first activation creates the member.
+
+    Turning a member off recalculates the household's equal and income
+    splits among the rest and flags percent/amount splits that include
+    them for review (plan §4); turning them back on reverses it.
+    """
     runtime = require_runtime(hass)
     user = await hass.auth.async_get_user(msg["ha_user_id"])
     if user is None:
@@ -70,6 +77,7 @@ async def members_set_active(
         member = member_service.set_active(runtime.data, user, msg["active"])
     except KeyError:
         raise ApiError(NOT_FOUND, "No such member") from None
+    entry_service.recalc_on_member_change(runtime.data, today(hass))
     await store.async_save_data(runtime)
     fire_changed(hass)
     return {"member": member_view(member)}
@@ -112,11 +120,17 @@ async def members_roster(
 async def members_erase(
     hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> dict[str, Any]:
-    """Erase a member's profile and private data (plan §4)."""
+    """Erase a member's profile and private data (plan §4).
+
+    Like turning a member off, the remaining active participants take
+    over equal and income splits; percent and amount splits that named
+    the erased member are flagged for review.
+    """
     runtime = require_runtime(hass)
     if msg["member_id"] not in runtime.data["members"]:
         raise ApiError(NOT_FOUND, "No such member")
     member_service.erase_member(runtime.data, msg["member_id"])
+    entry_service.recalc_on_member_change(runtime.data, today(hass))
     await store.async_save_data(runtime)
     fire_changed(hass)
     return {"erased": True}

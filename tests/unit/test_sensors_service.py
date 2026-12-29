@@ -164,6 +164,23 @@ def test_monthly_total_excludes_one_off_ended_and_future() -> None:
     assert sensor_service.monthly_bills_total(data, TODAY) == 10000
 
 
+def test_monthly_total_counts_a_bill_anchored_later_this_month() -> None:
+    """The month counts bills whose lifetime overlaps it — including one
+    anchored after today."""
+    data = empty_data()
+    add_bill(data, "late", amount=10000, frequency="monthly", anchor=date(2027, 3, 25))
+    add_bill(
+        data,
+        "ended-this-month",
+        amount=5000,
+        frequency="monthly",
+        anchor=date(2027, 1, 1),
+        end_date=date(2027, 3, 10),
+    )
+    assert sensor_service.monthly_bills_total(data, TODAY) == 15000
+    assert sensor_service.yearly_bills_total(data, TODAY) == 180000
+
+
 def test_yearly_total_uses_exact_annuals() -> None:
     data = empty_data()
     add_bill(data, "rent", amount=100000, frequency="monthly")  # £1000/mo -> £12000/yr

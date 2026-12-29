@@ -7,10 +7,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  dateLabel,
   goalSplitProblem,
-  isoToMonthValue,
-  monthLabel,
-  monthValueToIso,
   monthsUntil,
   progressPercent,
   suggestMonthly,
@@ -74,15 +72,10 @@ describe("progressPercent", () => {
   });
 });
 
-describe("month helpers", () => {
-  it("round-trips the month input value", () => {
-    expect(monthValueToIso("2027-09")).toBe("2027-09-01");
-    expect(isoToMonthValue("2027-09-01")).toBe("2027-09");
-  });
-
-  it("labels a target month for humans", () => {
-    expect(monthLabel("2027-09-01")).toBe("September 2027");
-    expect(monthLabel("2027-01-01")).toBe("January 2027");
+describe("date label", () => {
+  it("labels a target date for humans", () => {
+    expect(dateLabel("2027-09-15")).toBe("15 September 2027");
+    expect(dateLabel("2027-01-01")).toBe("1 January 2027");
   });
 });
 

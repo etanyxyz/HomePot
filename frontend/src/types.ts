@@ -82,6 +82,8 @@ export interface Bill {
   notes: string;
   created: string;
   revision: number;
+  /** member id → pence: each participant's share of the bill (server-computed). */
+  shares: Record<string, number>;
 }
 
 /** One dated occurrence of a bill. */

@@ -34,6 +34,32 @@ def list_bills(data: StoreData) -> list[BillRecord]:
     return list(data["bills"].values())
 
 
+def active_recurring_bills(data: StoreData, on_date: date) -> list[BillRecord]:
+    """Recurring bills whose lifetime overlaps ``on_date``'s month.
+
+    Plan §4's Budget view averages the household's recurring bills. A
+    bill whose first due date is later this month is already one of
+    this month's bills (its entry exists), and a bill that ended earlier
+    this month was still due once — so a month counts a bill when its
+    anchor month is on or before it and its end month is not before it.
+    One-offs have no monthly average and never count.
+    """
+    year, month = on_date.year, on_date.month
+    active: list[BillRecord] = []
+    for bill in data["bills"].values():
+        if bill["one_off"] or bill["frequency"] is None:
+            continue
+        anchor = date.fromisoformat(bill["anchor_date"])
+        if (anchor.year, anchor.month) > (year, month):
+            continue  # not started yet
+        if bill["end_date"] is not None:
+            end = date.fromisoformat(bill["end_date"])
+            if (end.year, end.month) < (year, month):
+                continue  # ended before this month
+        active.append(bill)
+    return active
+
+
 def get_bill(data: StoreData, bill_id: str) -> BillRecord:
     bill = data["bills"].get(bill_id)
     if bill is None:

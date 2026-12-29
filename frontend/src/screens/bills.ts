@@ -17,6 +17,7 @@ import type { MemberBarRow } from "../charts/charts";
 import "../charts/charts";
 import type { ScreenContext } from "../context";
 import { todayIso, daysFromNowIso } from "../dates";
+import { syncSelect } from "../forms";
 import { formatMoney } from "../money";
 import type { Bill, Entry } from "../types";
 
@@ -122,6 +123,11 @@ export class ScreenBills extends LitElement {
       font-size: 0.8125rem;
       opacity: 0.7;
       margin-top: 2px;
+    }
+    .share {
+      font-size: 0.8125rem;
+      margin-top: 4px;
+      font-variant-numeric: tabular-nums;
     }
     .chips {
       display: flex;
@@ -365,6 +371,12 @@ export class ScreenBills extends LitElement {
     }
   }
 
+  override updated(): void {
+    // The filter selects: sync after the options exist (see forms.ts).
+    syncSelect(this.shadowRoot, "category-filter", this.categoryFilter);
+    syncSelect(this.shadowRoot, "member-filter", this.memberFilter);
+  }
+
   private matchesFilters(name: string, category: string, memberIds: string[]): boolean {
     const query = this.search.trim().toLowerCase();
     if (query !== "" && !name.toLowerCase().includes(query)) {
@@ -490,6 +502,8 @@ export class ScreenBills extends LitElement {
       return html`<li></li>`;
     }
     const frequency = bill.one_off ? "one-off" : (bill.frequency ?? "").replace(/_/g, " ");
+    const ownId = ctx.store.state.session?.member?.id ?? null;
+    const ownShare = ownId === null ? undefined : bill.shares[ownId];
     return html`
       <li class="card">
         <div class="row">
@@ -510,6 +524,11 @@ export class ScreenBills extends LitElement {
           ${bill.category || "uncategorised"} · ${frequency}
           ${bill.end_date ? ` · ends ${bill.end_date}` : ""}
         </div>
+        ${
+          ownShare === undefined
+            ? ""
+            : html`<div class="share">Your share ${formatMoney(ownShare)}</div>`
+        }
       </li>
     `;
   }
@@ -665,8 +684,8 @@ export class ScreenBills extends LitElement {
           }}
         />
         <select
+          id="category-filter"
           aria-label="Filter by category"
-          .value=${this.categoryFilter}
           @change=${(event: Event) => {
             this.categoryFilter = (event.target as HTMLSelectElement).value;
           }}
@@ -675,8 +694,8 @@ export class ScreenBills extends LitElement {
           ${categories.map((category) => html`<option value=${category}>${category}</option>`)}
         </select>
         <select
+          id="member-filter"
           aria-label="Filter by member"
-          .value=${this.memberFilter}
           @change=${(event: Event) => {
             this.memberFilter = (event.target as HTMLSelectElement).value;
           }}

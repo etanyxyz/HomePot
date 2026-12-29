@@ -318,4 +318,39 @@ describe("screen-goals", () => {
     expect(dlg.querySelector('select[aria-label="Goal type"]')).toBeNull();
     expect((dlg.textContent ?? "").replace(/\s+/g, " ")).toContain("fixed at creation");
   });
+
+  it("offers a date picker for the goal target and confirms the save", async () => {
+    const { el, store: s } = await screen([]);
+    const create = vi.spyOn(s.api, "goalCreate").mockResolvedValue({ goal: goal() });
+    vi.spyOn(s, "refresh").mockResolvedValue(undefined);
+
+    button(el, "+ Add goal").click();
+    await settle(el);
+    const dlg = dialog(el, "Add goal");
+    const date = dlg.querySelector<HTMLInputElement>("#goal-target-date");
+    expect(date).not.toBeNull();
+    expect(date?.type).toBe("date");
+
+    const name = dlg.querySelector<HTMLInputElement>("#goal-name") as HTMLInputElement;
+    name.value = "Trip";
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+    const money = dlg.querySelector("hp-money-input");
+    const amount = money?.shadowRoot?.querySelector("input") as HTMLInputElement;
+    amount.value = "1000";
+    amount.dispatchEvent(new Event("input", { bubbles: true }));
+    (date as HTMLInputElement).value = "2027-06-15";
+    date?.dispatchEvent(new Event("change", { bubbles: true }));
+    await settle(el);
+
+    dlg.dispatchEvent(new CustomEvent("dialog-confirm"));
+    await settle(el);
+
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create.mock.calls[0]?.[0]).toMatchObject({
+      name: "Trip",
+      target: 100_000,
+      target_date: "2027-06-15",
+    });
+    expect(text(el)).toContain("Saved.");
+  });
 });

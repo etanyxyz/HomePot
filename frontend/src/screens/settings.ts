@@ -18,6 +18,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { HomePotApiError } from "../api";
 import type { ScreenContext } from "../context";
 import "../components/dialog";
+import { syncSelect } from "../forms";
 import type { Candidate, Entry, NotifyTarget, OwnMember } from "../types";
 
 /** The member colour palette, mirrored from the backend store. */
@@ -42,6 +43,7 @@ interface PendingToggle {
   displayName: string;
   turningOff: boolean;
   affectedBills: string[];
+  affectedGoals: string[];
 }
 
 @customElement("screen-settings")
@@ -304,6 +306,11 @@ export class ScreenSettings extends LitElement {
     }
   }
 
+  override updated(): void {
+    // The reminder-target picker: sync after the options exist (see forms.ts).
+    syncSelect(this.shadowRoot, "set-notify-target", this.notifyTarget ?? "");
+  }
+
   private onStore(): void {
     const store = this.ctx?.store;
     if (store === undefined) {
@@ -448,6 +455,18 @@ export class ScreenSettings extends LitElement {
     return [...names].sort();
   }
 
+  /** Joint goals this member is part of — shown before turning off (plan §4). */
+  private affectedGoalNames(memberId: string): string[] {
+    const store = this.ctx?.store;
+    if (store === undefined) {
+      return [];
+    }
+    return store.state.goals
+      .filter((goal) => goal.type === "joint" && goal.split.participants.includes(memberId))
+      .map((goal) => goal.name)
+      .sort();
+  }
+
   private askToggle(
     target: { memberId: string; haUserId: string; displayName: string },
     turningOff: boolean,
@@ -456,6 +475,7 @@ export class ScreenSettings extends LitElement {
       ...target,
       turningOff,
       affectedBills: turningOff ? this.affectedBillNames(target.memberId) : [],
+      affectedGoals: turningOff ? this.affectedGoalNames(target.memberId) : [],
     };
     this.ctx?.openDialog("member-toggle", () => {
       this.pendingToggle = null;
@@ -565,12 +585,31 @@ export class ScreenSettings extends LitElement {
                   until fixed.
                 </p>
                 ${
-                  this.pendingToggle.affectedBills.length === 0
-                    ? html`<p>No bills involve them right now.</p>`
-                    : html`<p>Bills affected:</p>
-                        <ul class="affected">
-                          ${this.pendingToggle.affectedBills.map((name) => html`<li>${name}</li>`)}
-                        </ul>`
+                  this.pendingToggle.affectedBills.length === 0 &&
+                  this.pendingToggle.affectedGoals.length === 0
+                    ? html`<p>No bills or joint goals involve them right now.</p>`
+                    : html`
+                        ${
+                          this.pendingToggle.affectedBills.length === 0
+                            ? ""
+                            : html`<p>Bills affected:</p>
+                                <ul class="affected">
+                                  ${this.pendingToggle.affectedBills.map(
+                                    (name) => html`<li>${name}</li>`,
+                                  )}
+                                </ul>`
+                        }
+                        ${
+                          this.pendingToggle.affectedGoals.length === 0
+                            ? ""
+                            : html`<p>Joint goals affected:</p>
+                                <ul class="affected">
+                                  ${this.pendingToggle.affectedGoals.map(
+                                    (name) => html`<li>${name}</li>`,
+                                  )}
+                                </ul>`
+                        }
+                      `
                 }`
             : html`<p>They become an active member immediately and keep any data they had.</p>`
         }
@@ -743,21 +782,17 @@ export class ScreenSettings extends LitElement {
               this.saved = false;
             }}
           >
-            <option value="" ?selected=${this.notifyTarget === null}>No reminders</option>
+            <option value="">No reminders</option>
             ${
               this.notifyTarget !== null &&
               !this.notifyTargets.some((target) => target.id === this.notifyTarget)
-                ? html`<option value=${this.notifyTarget} selected>
+                ? html`<option value=${this.notifyTarget}>
                     ${this.notifyTarget} (no longer available)
                   </option>`
                 : ""
             }
             ${this.notifyTargets.map(
-              (target) => html`
-                <option value=${target.id} ?selected=${this.notifyTarget === target.id}>
-                  ${target.name}
-                </option>
-              `,
+              (target) => html`<option value=${target.id}>${target.name}</option>`,
             )}
           </select>
           <p class="warning" style="font-size: 0.8125rem; opacity: 0.8; margin: 4px 0 0">

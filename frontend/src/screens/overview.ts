@@ -405,8 +405,10 @@ export class ScreenOverview extends LitElement {
                         )}
                       </ul>
                       <p class="meta">
-                        These bills fell back to an equal split because no income was recorded — add
-                        incomes or adjust the split in Bills.
+                        These bills need their split checked: an income split with no recorded
+                        income fell back to an equal split, and a percent or amount split with a
+                        turned-off member cannot be shared out automatically. Adjust the split in
+                        Bills.
                       </p>
                     </section>`
                   : ""

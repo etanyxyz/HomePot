@@ -57,16 +57,6 @@ export function progressPercent(savedPence: number, targetPence: number): number
   return Math.max(0, Math.min(100, Math.round((savedPence / targetPence) * 100)));
 }
 
-/** ``2027-09`` (month input) → ``2027-09-01`` (stored ISO date). */
-export function monthValueToIso(monthValue: string): string {
-  return `${monthValue}-01`;
-}
-
-/** ``2027-09-01`` (stored ISO date) → ``2027-09`` (month input). */
-export function isoToMonthValue(iso: string): string {
-  return iso.slice(0, 7);
-}
-
 const MONTH_NAMES = [
   "January",
   "February",
@@ -82,11 +72,11 @@ const MONTH_NAMES = [
   "December",
 ] as const;
 
-/** ``2027-09-01`` → ``September 2027`` for human-readable targets. */
-export function monthLabel(iso: string): string {
-  const [year, month] = iso.split("-").map(Number);
+/** ``2027-09-15`` → ``15 September 2027`` for human-readable targets. */
+export function dateLabel(iso: string): string {
+  const [year, month, day] = iso.split("-").map(Number);
   const name = MONTH_NAMES[(month ?? 1) - 1] ?? "";
-  return `${name} ${year}`;
+  return `${day} ${name} ${year}`;
 }
 
 /**

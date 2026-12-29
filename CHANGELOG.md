@@ -6,6 +6,48 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-29
+
+Fixes from the owner's first real-use session (`docs/FEEDBACK.md`), plus
+the two plan §4 recalculation gaps found while investigating them.
+
+### Fixed
+
+- **Editing a bill's schedule now moves its entries at once.** Changing
+  the first due date, frequency, one-off flag or end date re-syncs the
+  current month's entries: stale unpaid entries are dropped and the new
+  schedule's entries created immediately (plan §4: entries are created
+  after any bill change) — no more waiting for the midnight sync, which
+  left Overview and My money empty in the meantime.
+- **A recurring bill due later this month counts in the Budget view.**
+  "Active recurring bills" now uses a month-overlap rule, so a bill
+  anchored later this month (or one that ended earlier this month) is
+  in My money's recurring share, the left-over figure and the
+  monthly/yearly sensors.
+- **Repeats no longer resets to Weekly when editing.** Selects are
+  synced after their options exist (the "Repeats" picker on bills and
+  incomes, the goal type, the Bills filters and the reminder-target
+  picker).
+- **Unchecking "One-off"** on a one-off bill or income now starts from
+  Monthly instead of failing with "frequency is required".
+- **Goal target is a real date picker.** The goal editor's target uses
+  a native date input (labelled "Target date") instead of a month input
+  that Firefox renders as free text; the goal card shows the full date.
+
+### Added
+
+- **Save feedback**: the bill editor shows a "Saved." confirmation, and
+  My money and Goals confirm their dialog saves the same way.
+- **Your share on the Bills list**: each bill shows the member's own
+  share beside the total (e.g. £995.00 total · Your share £545.00).
+- **Plan §4 recalculation gaps**: changing the income-sharing consent
+  recalculates unpaid income-method entries; turning a member off (or
+  erasing them) recalculates equal and income splits among the
+  remaining active participants and flags percent/amount splits "Needs
+  review" (no new entries until fixed). The member-off confirmation
+  now also lists affected joint goals, and the Overview's needs-review
+  note explains both causes.
+
 ## [1.0.0] - 2026-12-28
 
 The first full release: everything the plan promises, demonstrated on a

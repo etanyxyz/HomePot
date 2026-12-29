@@ -5,6 +5,14 @@ from the bill's floor (the later of its anchor month and creation month) up
 to the current month; future months are never stored. Editing a bill or an
 income recalculates only unpaid, non-overridden entries from the current
 month onwards — paid shares and past months are history.
+
+A bill change can also move the schedule itself (anchor, frequency,
+one-off, end date): ``reconcile_bill_entries`` makes the current month's
+entries match the new schedule, dropping stale unpaid ones and creating
+the missing ones. Turning a member off recalculates equal and income
+splits among the remaining active participants; percent and amount
+splits with a turned-off participant are flagged "Needs review" and
+create no new entries until the split is fixed.
 """
 
 from __future__ import annotations
@@ -67,32 +75,95 @@ def income_by_member(
     return result
 
 
+def active_participants(data: StoreData, bill: BillRecord) -> list[str]:
+    """The bill's split participants that are still active members.
+
+    Turning a member off keeps them in the stored split (their data is
+    kept) but takes them out of the equal and income divisions (plan §4
+    members: "recalculate among the rest").
+    """
+    members = data["members"]
+    return [
+        member_id
+        for member_id in bill["split"]["participants"]
+        if (member := members.get(member_id)) is not None and member["active"]
+    ]
+
+
+def split_blocked(data: StoreData, bill: BillRecord) -> bool:
+    """Whether the bill's split cannot be applied until it is fixed (plan §4).
+
+    Percent and amount splits have fixed weights: when a participant is
+    turned off they cannot be redistributed automatically, so the bill
+    is flagged "Needs review" and creates no new entries until fixed.
+    Equal and income splits recalculate among the remaining active
+    participants — which needs at least one active participant left.
+    """
+    split = bill["split"]
+    active = active_participants(data, bill)
+    if not active:
+        return True
+    if split["method"] in (SplitMethod.PERCENT.value, SplitMethod.AMOUNT.value):
+        return len(active) != len(split["participants"])
+    return False
+
+
+def bill_needs_review(data: StoreData, bill: BillRecord, today: date) -> bool:
+    """Whether the bill's split needs attention (plan §4).
+
+    A blocked split is flagged; an income split with no consented income
+    among its active participants falls back to equal and is flagged
+    too (the flag clears itself once income exists).
+    """
+    if split_blocked(data, bill):
+        return True
+    if SplitMethod(bill["split"]["method"]) is SplitMethod.INCOME:
+        incomes = income_by_member(data, active_participants(data, bill), today)
+        return sum(incomes.values()) == 0
+    return False
+
+
 def compute_entry_shares(
     data: StoreData, bill: BillRecord, due: date
 ) -> dict[str, int]:
-    """Member-id → pence for one occurrence of ``bill`` on ``due``."""
+    """Member-id → pence for one occurrence of ``bill`` on ``due``.
+
+    Equal and income splits divide among the active participants only
+    (plan §4: turning a member off recalculates among the rest); percent
+    and amount splits keep their fixed weights. An income split with no
+    income among the participants falls back to equal (split_income).
+    """
     split = bill["split"]
     method = SplitMethod(split["method"])
-    incomes = (
-        income_by_member(data, split["participants"], due)
-        if method is SplitMethod.INCOME
-        else {}
-    )
-    if method is SplitMethod.INCOME:
-        # Plan §4: nobody with income → the split falls back to equal
-        # (split_income) and the bill is flagged "Needs review". The
-        # flag is re-evaluated on every recalculation, so it clears
-        # itself once income exists.
-        bill["needs_review"] = sum(incomes.values()) == 0
+    if method in (SplitMethod.EQUAL, SplitMethod.INCOME):
+        participants = active_participants(data, bill)
+        if not participants:
+            return {}  # nobody active left: blocked, no shares
+        incomes = (
+            income_by_member(data, participants, due)
+            if method is SplitMethod.INCOME
+            else {}
+        )
+        return compute_shares(
+            method, bill["amount"], participants, split["values"], incomes
+        )
     return compute_shares(
-        method, bill["amount"], split["participants"], split["values"], incomes
+        method, bill["amount"], split["participants"], split["values"], {}
     )
 
 
 def sync_bill_entries(
     data: StoreData, bill: BillRecord, today: date
 ) -> list[EntryRecord]:
-    """Create any missing entries for ``bill`` up to the current month."""
+    """Create any missing entries for ``bill`` up to the current month.
+
+    A blocked split creates no entries until it is fixed and is flagged
+    "Needs review" (plan §4). The bill's review flag is refreshed on
+    every sync.
+    """
+    if split_blocked(data, bill):
+        bill["needs_review"] = True
+        return []
     anchor = date.fromisoformat(bill["anchor_date"])
     created = date.fromisoformat(bill["created"])
     frequency = _frequency(bill["frequency"])
@@ -122,6 +193,7 @@ def sync_bill_entries(
             }
             data["entries"][entry["id"]] = entry
             made.append(entry)
+    bill["needs_review"] = bill_needs_review(data, bill, today)
     return made
 
 
@@ -133,8 +205,53 @@ def sync_all_entries(data: StoreData, today: date) -> list[EntryRecord]:
     return made
 
 
+def reconcile_bill_entries(
+    data: StoreData, bill: BillRecord, today: date
+) -> list[EntryRecord]:
+    """Make ``bill``'s current-month entries match its schedule (plan §4).
+
+    After a bill change the current month's unpaid, non-overridden,
+    non-skipped entries whose due date the new schedule no longer
+    produces are removed (with any reminder claims pointing at them),
+    and the missing ones for the new schedule are created. Paid,
+    overridden and skipped entries and past months are history and stay.
+    """
+    anchor = date.fromisoformat(bill["anchor_date"])
+    frequency = _frequency(bill["frequency"])
+    end = date.fromisoformat(bill["end_date"]) if bill["end_date"] else None
+    wanted = {
+        due
+        for due in due_dates_in_month(anchor, frequency, today.year, today.month)
+        if end is None or due <= end
+    }
+    stale = [
+        entry
+        for entry in data["entries"].values()
+        if entry["bill_id"] == bill["id"]
+        and _entry_month(entry) == (today.year, today.month)
+        and not entry["paid"]
+        and not entry["overridden"]
+        and not entry["skipped"]
+        and date.fromisoformat(entry["due_date"]) not in wanted
+    ]
+    for entry in stale:
+        prefix = f"{entry['id']}:"
+        for key in [k for k in data["reminders_sent"] if k.startswith(prefix)]:
+            del data["reminders_sent"][key]
+        del data["entries"][entry["id"]]
+    return sync_bill_entries(data, bill, today)
+
+
 def recompute_bill_entries(data: StoreData, bill: BillRecord, today: date) -> int:
-    """Recalculate unpaid, non-overridden entries from the current month."""
+    """Recalculate unpaid, non-overridden entries from the current month.
+
+    A blocked split keeps its stored entries untouched (no partial
+    recalculation while flagged) and is flagged "Needs review"; the
+    review flag of every other bill is re-evaluated as well.
+    """
+    if split_blocked(data, bill):
+        bill["needs_review"] = True
+        return 0
     changed = 0
     for entry in data["entries"].values():
         if entry["bill_id"] != bill["id"]:
@@ -147,6 +264,7 @@ def recompute_bill_entries(data: StoreData, bill: BillRecord, today: date) -> in
         entry["category"] = bill["category"]
         entry["shares"] = compute_entry_shares(data, bill, due)
         changed += 1
+    bill["needs_review"] = bill_needs_review(data, bill, today)
     return changed
 
 
@@ -156,6 +274,20 @@ def recompute_income_entries(data: StoreData, today: date) -> int:
     for bill in data["bills"].values():
         if bill["split"]["method"] != SplitMethod.INCOME.value:
             continue
+        changed += recompute_bill_entries(data, bill, today)
+    return changed
+
+
+def recalc_on_member_change(data: StoreData, today: date) -> int:
+    """Recalculate entries after a member is turned on or off (plan §4).
+
+    Equal and income splits recalculate among the remaining active
+    participants; percent and amount splits with a turned-off
+    participant are flagged "Needs review" (and create no entries until
+    fixed). Turning the member back on reverses both.
+    """
+    changed = 0
+    for bill in data["bills"].values():
         changed += recompute_bill_entries(data, bill, today)
     return changed
 

@@ -25,6 +25,7 @@ import type { ScreenContext } from "../context";
 import "../components/dialog";
 import "../components/money-input";
 import { todayIso } from "../dates";
+import { syncSelect } from "../forms";
 import { formatMoney } from "../money";
 import { FREQUENCIES, type FrequencyName, type Income } from "../types";
 
@@ -164,6 +165,10 @@ export class ScreenMyMoney extends LitElement {
       border: 1px solid var(--error-color, #b4436c);
       font-size: 0.875rem;
     }
+    .banner.success {
+      background: color-mix(in srgb, var(--success-color, #2a9d8f) 15%, transparent);
+      border-color: var(--success-color, #2a9d8f);
+    }
     .field {
       display: flex;
       flex-direction: column;
@@ -270,6 +275,9 @@ export class ScreenMyMoney extends LitElement {
   @state()
   private saving = false;
 
+  @state()
+  private saved = false;
+
   /** Budget view basis: yearly multiplies the monthly figures by 12. */
   @state()
   private budgetYearly = false;
@@ -292,6 +300,11 @@ export class ScreenMyMoney extends LitElement {
     }
   }
 
+  override updated(): void {
+    // The Repeats select: sync after the options exist (see forms.ts).
+    syncSelect(this.shadowRoot, "income-frequency", this.form.frequency ?? "monthly");
+  }
+
   private openEditor(income: Income | null): void {
     this.form =
       income === null
@@ -308,6 +321,7 @@ export class ScreenMyMoney extends LitElement {
             endDate: "",
           };
     this.error = null;
+    this.saved = false;
     this.editorOpen = true;
     this.ctx?.openDialog("income-editor", () => {
       this.editorOpen = false;
@@ -354,6 +368,7 @@ export class ScreenMyMoney extends LitElement {
       }
       await ctx.store.refresh("incomes");
       this.closeEditor();
+      this.saved = true;
     } catch (err) {
       this.error =
         err instanceof HomePotApiError && err.code === "conflict"
@@ -572,6 +587,7 @@ export class ScreenMyMoney extends LitElement {
             </p>`
           : ""
       }
+      ${this.saved ? html`<p class="banner success" role="status">Saved.</p>` : ""}
       ${this.summary()} ${this.leftOver()}
 
       <h2>Your income</h2>
@@ -641,7 +657,13 @@ export class ScreenMyMoney extends LitElement {
             type="checkbox"
             .checked=${this.form.oneOff}
             @change=${(event: Event) => {
-              this.form = { ...this.form, oneOff: (event.target as HTMLInputElement).checked };
+              this.form = {
+                ...this.form,
+                oneOff: (event.target as HTMLInputElement).checked,
+                // A one-off has no frequency; unchecking it starts
+                // from monthly instead of leaving it null.
+                frequency: this.form.frequency ?? "monthly",
+              };
             }}
           />
           <label for="income-oneoff">One-off (a bonus, for example)</label>
@@ -653,7 +675,6 @@ export class ScreenMyMoney extends LitElement {
                 <label for="income-frequency">Repeats</label>
                 <select
                   id="income-frequency"
-                  .value=${this.form.frequency ?? "monthly"}
                   @change=${(event: Event) => {
                     this.form = {
                       ...this.form,

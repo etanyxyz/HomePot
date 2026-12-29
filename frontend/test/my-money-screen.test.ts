@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 import { HomePotStore } from "../src/store";
 import type { PanelHass } from "../src/api";
 import type { ScreenContext } from "../src/context";
-import type { Entry, MySummary, RosterMember, SessionInfo } from "../src/types";
+import type { Entry, Income, MySummary, RosterMember, SessionInfo } from "../src/types";
 import "../src/screens/my-money";
 import type { ScreenMyMoney } from "../src/screens/my-money";
 
@@ -59,6 +59,21 @@ function entry(overrides: Partial<Entry> = {}): Entry {
     paid: {},
     skipped: false,
     overridden: false,
+    ...overrides,
+  };
+}
+
+function income(overrides: Partial<Income> = {}): Income {
+  return {
+    id: "i1",
+    member_id: "a",
+    name: "Salary",
+    amount: 300_000,
+    one_off: false,
+    frequency: "monthly",
+    anchor_date: "2027-01-01",
+    end_date: null,
+    revision: 1,
     ...overrides,
   };
 }
@@ -196,5 +211,61 @@ describe("my-money left over", () => {
     const el = await screen(() => undefined);
     expect(text(el)).not.toContain("Left over");
     expect(el.shadowRoot!.querySelector("hp-sankey")).toBeNull();
+  });
+
+  it("shows the income's own repeat frequency when editing", async () => {
+    const el = await screen((s) => {
+      s.state.incomes = [income({ frequency: "annual" })];
+    });
+    const edit = [...el.shadowRoot!.querySelectorAll("button")].find(
+      (b) => b.textContent?.trim() === "Edit",
+    );
+    expect(edit).toBeDefined();
+    edit?.click();
+    el.requestUpdate();
+    await el.updateComplete;
+    await el.updateComplete;
+    const select = el.shadowRoot?.querySelector("#income-frequency") as HTMLSelectElement | null;
+    expect(select).not.toBeNull();
+    const chosen = [...(select as HTMLSelectElement).options].find((o) => o.selected)?.value;
+    expect(chosen).toBe("annual");
+  });
+
+  it("confirms a successful income save with a Saved. status", async () => {
+    const el = await screen((s) => {
+      s.state.incomes = [income()];
+    });
+    const add = vi.spyOn(el.ctx!.store.api, "incomeCreate").mockResolvedValue({ income: income() });
+    vi.spyOn(el.ctx!.store, "refresh").mockResolvedValue(undefined);
+
+    // Open the editor and fill the required fields.
+    const addButton = [...el.shadowRoot!.querySelectorAll("button")].find(
+      (b) => b.textContent?.trim() === "+ Add income",
+    );
+    addButton?.click();
+    el.requestUpdate();
+    await el.updateComplete;
+    await el.updateComplete;
+    const name = el.shadowRoot?.querySelector("#income-name") as HTMLInputElement;
+    name.value = "Bonus";
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+    const money = el.shadowRoot?.querySelector("hp-money-input");
+    const amount = money?.shadowRoot?.querySelector("input") as HTMLInputElement;
+    amount.value = "100";
+    amount.dispatchEvent(new Event("input", { bubbles: true }));
+    el.requestUpdate();
+    await el.updateComplete;
+    await el.updateComplete;
+
+    const dialog = el.shadowRoot?.querySelector("hp-dialog") as HTMLElement;
+    dialog.dispatchEvent(new CustomEvent("dialog-confirm"));
+    el.requestUpdate();
+    await el.updateComplete;
+    await el.updateComplete;
+
+    expect(add).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => {
+      expect(text(el)).toContain("Saved.");
+    });
   });
 });

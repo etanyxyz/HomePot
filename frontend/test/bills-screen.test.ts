@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 import { HomePotStore } from "../src/store";
 import type { PanelHass } from "../src/api";
 import type { ScreenContext } from "../src/context";
-import type { Entry, RosterMember, SessionInfo } from "../src/types";
+import type { Bill, Entry, RosterMember, SessionInfo } from "../src/types";
 import "../src/screens/bills";
 import type { ScreenBills } from "../src/screens/bills";
 
@@ -45,6 +45,26 @@ function entry(overrides: Partial<Entry> = {}): Entry {
     paid: {},
     skipped: false,
     overridden: false,
+    ...overrides,
+  };
+}
+
+function bill(overrides: Partial<Bill> = {}): Bill {
+  return {
+    id: "b1",
+    name: "Rent",
+    category: "housing",
+    amount: 99_500,
+    one_off: false,
+    frequency: "monthly",
+    anchor_date: "2027-03-31",
+    end_date: null,
+    split: { method: "amount", participants: ["a", "b"], values: [54_500, 45_000] },
+    needs_review: false,
+    notes: "",
+    created: "2027-03-01",
+    revision: 1,
+    shares: { a: 54_500, b: 45_000 },
     ...overrides,
   };
 }
@@ -158,5 +178,26 @@ describe("bills at a glance", () => {
     expect(details).not.toBeNull();
     const rows = details?.querySelectorAll("tbody tr");
     expect(rows).toHaveLength(3); // 1 category + 2 members
+  });
+
+  it("shows the member's own share on each bill in the Bills list", async () => {
+    const el = await screen((s) => {
+      s.state.bills = [bill({ shares: { a: 54_500, b: 45_000 } })];
+    });
+    const content = text(el);
+    expect(content).toContain("£995.00"); // the bill total
+    expect(content).toContain("Your share £545.00"); // Alex's own share
+  });
+
+  it("omits the share line when the member is not in the bill's split", async () => {
+    const el = await screen((s) => {
+      s.state.bills = [
+        bill({
+          shares: { b: 99_500 },
+          split: { method: "equal", participants: ["b"], values: [] },
+        }),
+      ];
+    });
+    expect(text(el)).not.toContain("Your share");
   });
 });

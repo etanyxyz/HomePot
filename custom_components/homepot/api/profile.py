@@ -11,6 +11,7 @@ from homeassistant.components.websocket_api.connection import ActiveConnection
 from homeassistant.core import HomeAssistant
 
 from .. import store
+from ..services import entries as entry_service
 from ..services import members as member_service
 from ..services.members import PROFILE_FIELDS
 from ..store import COLOR_PALETTE
@@ -22,6 +23,7 @@ from .auth import (
     api_command,
     member_view,
     require_runtime,
+    today,
 )
 from .session import EVENT_CHANGED
 
@@ -79,6 +81,10 @@ async def profile_update(
     updates = {field: msg[field] for field in PROFILE_FIELDS if field in msg}
     _validate(updates)
     member_service.update_profile(runtime.data, member["id"], updates)
+    if "share_income_for_splits" in updates:
+        # Plan §4: consent changes recalculate the unpaid income-method
+        # entries from the current month onwards.
+        entry_service.recompute_income_entries(runtime.data, today(hass))
     await store.async_save_data(runtime)
     hass.bus.async_fire(EVENT_CHANGED, {"area": "members"})
     return {"member": member_view(member)}

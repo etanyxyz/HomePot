@@ -21,14 +21,9 @@ import "../components/dialog";
 import "../components/money-input";
 import "../components/split-editor";
 import { todayIso } from "../dates";
+import { syncSelect } from "../forms";
 import { formatMoney } from "../money";
-import {
-  goalSplitProblem,
-  monthLabel,
-  monthValueToIso,
-  monthsUntil,
-  progressPercent,
-} from "../goals";
+import { dateLabel, goalSplitProblem, monthsUntil, progressPercent } from "../goals";
 import type { Contribution, Goal, Split } from "../types";
 
 interface GoalForm {
@@ -37,14 +32,10 @@ interface GoalForm {
   goalType: "personal" | "joint";
   name: string;
   target: number | null;
-  /** ``YYYY-MM`` for the month input; stored as its first day. */
-  targetMonth: string;
+  /** ``YYYY-MM-DD`` target date, stored and used by its month. */
+  targetDate: string;
   plannedMonthly: number | null;
   split: Split;
-}
-
-function currentMonthValue(): string {
-  return todayIso().slice(0, 7);
 }
 
 function emptyGoalForm(ownId: string | null): GoalForm {
@@ -54,7 +45,7 @@ function emptyGoalForm(ownId: string | null): GoalForm {
     goalType: "personal",
     name: "",
     target: null,
-    targetMonth: currentMonthValue(),
+    targetDate: todayIso(),
     plannedMonthly: null,
     split: {
       method: "equal",
@@ -71,7 +62,7 @@ function formFromGoal(goal: Goal): GoalForm {
     goalType: goal.type,
     name: goal.name,
     target: goal.target,
-    targetMonth: goal.target_date.slice(0, 7),
+    targetDate: goal.target_date,
     plannedMonthly: goal.planned_monthly,
     split: {
       ...goal.split,
@@ -285,6 +276,10 @@ export class ScreenGoals extends LitElement {
       border: 1px solid var(--error-color, #b4436c);
       font-size: 0.875rem;
     }
+    .banner.success {
+      background: color-mix(in srgb, var(--success-color, #2a9d8f) 15%, transparent);
+      border-color: var(--success-color, #2a9d8f);
+    }
     .field {
       display: flex;
       flex-direction: column;
@@ -296,7 +291,6 @@ export class ScreenGoals extends LitElement {
       opacity: 0.75;
     }
     .field input[type="text"],
-    .field input[type="month"],
     .field input[type="date"],
     .field select {
       min-height: 44px;
@@ -348,6 +342,9 @@ export class ScreenGoals extends LitElement {
   private saving = false;
 
   @state()
+  private saved = false;
+
+  @state()
   private error: string | null = null;
 
   private unsubscribe: (() => void) | null = null;
@@ -364,12 +361,18 @@ export class ScreenGoals extends LitElement {
     }
   }
 
+  override updated(): void {
+    // The goal type select: sync after the options exist (see forms.ts).
+    syncSelect(this.shadowRoot, "goal-type", this.form.goalType);
+  }
+
   // --- goal editor -----------------------------------------------------------
 
   private openEditor(goal: Goal | null): void {
     const ownId = this.ctx?.store.state.session?.member?.id ?? null;
     this.form = goal === null ? emptyGoalForm(ownId) : formFromGoal(goal);
     this.error = null;
+    this.saved = false;
     this.editorOpen = true;
     this.ctx?.openDialog("goal-editor", () => {
       this.editorOpen = false;
@@ -400,6 +403,10 @@ export class ScreenGoals extends LitElement {
       this.error = "Enter a target greater than zero.";
       return;
     }
+    if (this.form.targetDate === "") {
+      this.error = "Choose a target date.";
+      return;
+    }
     const problem = goalSplitProblem(this.form.goalType, this.form.split, this.form.plannedMonthly);
     if (problem !== null) {
       this.error = problem;
@@ -407,7 +414,7 @@ export class ScreenGoals extends LitElement {
     }
     this.saving = true;
     this.error = null;
-    const targetDate = monthValueToIso(this.form.targetMonth);
+    const targetDate = this.form.targetDate;
     try {
       if (this.form.id === null) {
         await ctx.store.api.goalCreate({
@@ -436,6 +443,7 @@ export class ScreenGoals extends LitElement {
       }
       await ctx.store.refresh("goals");
       this.closeEditor();
+      this.saved = true;
     } catch (err) {
       this.handleError(err);
     } finally {
@@ -463,6 +471,7 @@ export class ScreenGoals extends LitElement {
       note: "",
     };
     this.error = null;
+    this.saved = false;
     this.ctx?.openDialog("goal-contribution", () => {
       this.contributionForm = null;
     });
@@ -490,6 +499,7 @@ export class ScreenGoals extends LitElement {
       await ctx.store.refresh("goals");
       this.contributionForm = null;
       ctx.dismissDialog("goal-contribution");
+      this.saved = true;
     } catch (err) {
       this.error = err instanceof Error ? err.message : "Saving the contribution failed.";
     } finally {
@@ -614,9 +624,7 @@ export class ScreenGoals extends LitElement {
                 : ""
           }
         </div>
-        <div class="meta">
-          Target ${formatMoney(goal.target)} by ${monthLabel(goal.target_date)}
-        </div>
+        <div class="meta">Target ${formatMoney(goal.target)} by ${dateLabel(goal.target_date)}</div>
         <div class="progress">
           <hp-ring
             .fraction=${goal.target > 0 ? goal.saved / goal.target : 0}
@@ -785,8 +793,8 @@ export class ScreenGoals extends LitElement {
                   at creation.
                 </p>`
               : html`<select
+                  id="goal-type"
                   aria-label="Goal type"
-                  .value=${this.form.goalType}
                   @change=${(event: Event) => {
                     const goalType = (event.target as HTMLSelectElement).value as
                       "personal" | "joint";
@@ -823,15 +831,15 @@ export class ScreenGoals extends LitElement {
           ></hp-money-input>
         </div>
         <div class="field">
-          <label for="goal-target-month">Target month</label>
+          <label for="goal-target-date">Target date</label>
           <input
-            id="goal-target-month"
-            type="month"
-            .value=${this.form.targetMonth}
+            id="goal-target-date"
+            type="date"
+            .value=${this.form.targetDate}
             @change=${(event: Event) => {
               this.form = {
                 ...this.form,
-                targetMonth: (event.target as HTMLInputElement).value,
+                targetDate: (event.target as HTMLInputElement).value,
               };
             }}
           />
@@ -976,6 +984,7 @@ export class ScreenGoals extends LitElement {
             </p>`
           : ""
       }
+      ${this.saved ? html`<p class="banner success" role="status">Saved.</p>` : ""}
       ${
         state.loading
           ? html`<p role="status">Loading…</p>`

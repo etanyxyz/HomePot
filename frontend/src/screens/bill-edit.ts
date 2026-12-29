@@ -19,6 +19,7 @@ import "../components/dialog";
 import "../components/money-input";
 import "../components/split-editor";
 import { todayIso } from "../dates";
+import { syncSelect } from "../forms";
 import { buildPath } from "../router";
 import { FREQUENCIES, type Bill, type FrequencyName, type Split } from "../types";
 
@@ -178,6 +179,10 @@ export class ScreenBillEdit extends LitElement {
       background: color-mix(in srgb, var(--primary-color, #1f6f8b) 12%, transparent);
       border: 1px solid var(--divider-color);
     }
+    .banner.success {
+      background: color-mix(in srgb, var(--success-color, #2a9d8f) 15%, transparent);
+      border: 1px solid var(--success-color, #2a9d8f);
+    }
   `;
 
   @property({ attribute: false })
@@ -198,6 +203,9 @@ export class ScreenBillEdit extends LitElement {
 
   @state()
   private error: string | null = null;
+
+  @state()
+  private saved = false;
 
   @state()
   private splitValid = false;
@@ -234,6 +242,11 @@ export class ScreenBillEdit extends LitElement {
     if ((changed.has("ctx") || changed.has("billId")) && !this.loaded) {
       this.loadForm();
     }
+  }
+
+  override updated(): void {
+    // The Repeats select: sync after the options exist (see forms.ts).
+    syncSelect(this.shadowRoot, "bill-frequency", this.form.frequency ?? "monthly");
   }
 
   private onStoreChange(): void {
@@ -283,8 +296,15 @@ export class ScreenBillEdit extends LitElement {
     // object, or a parent re-render would reset the editor to a stale
     // participant list mid-edit.
     this.form = { ...this.form, split: event.detail.split };
+    this.saved = false;
     this.splitValid = event.detail.valid;
     this.splitProblem = event.detail.problem;
+  }
+
+  /** Update a form field and clear the "Saved." confirmation. */
+  private edit(patch: Partial<FormState>): void {
+    this.form = { ...this.form, ...patch };
+    this.saved = false;
   }
 
   private async save(): Promise<void> {
@@ -332,6 +352,7 @@ export class ScreenBillEdit extends LitElement {
         this.form = formFromBill(result.bill);
       }
       await store.refresh("bills");
+      this.saved = true;
     } catch (err) {
       this.handleError(err);
     } finally {
@@ -400,6 +421,7 @@ export class ScreenBillEdit extends LitElement {
         }}
       >
         ${this.error !== null ? html`<p class="banner error" role="alert">${this.error}</p>` : ""}
+        ${this.saved ? html`<p class="banner success" role="status">Saved.</p>` : ""}
 
         <div class="field">
           <label for="bill-name">Name</label>
@@ -408,7 +430,7 @@ export class ScreenBillEdit extends LitElement {
             type="text"
             .value=${this.form.name}
             @input=${(event: Event) => {
-              this.form = { ...this.form, name: (event.target as HTMLInputElement).value };
+              this.edit({ name: (event.target as HTMLInputElement).value });
             }}
           />
         </div>
@@ -422,7 +444,7 @@ export class ScreenBillEdit extends LitElement {
               list="homepot-categories"
               .value=${this.form.category}
               @input=${(event: Event) => {
-                this.form = { ...this.form, category: (event.target as HTMLInputElement).value };
+                this.edit({ category: (event.target as HTMLInputElement).value });
               }}
             />
             <datalist id="homepot-categories">
@@ -438,11 +460,10 @@ export class ScreenBillEdit extends LitElement {
               .value=${this.form.amount}
               .frequency=${this.form.oneOff ? null : this.form.frequency}
               @money-change=${(event: CustomEvent<{ value: number | null }>) => {
-                this.form = {
-                  ...this.form,
+                this.edit({
                   amount: event.detail.value,
                   amountText: event.detail.value === null ? "" : String(event.detail.value / 100),
-                };
+                });
               }}
             ></hp-money-input>
           </div>
@@ -455,10 +476,12 @@ export class ScreenBillEdit extends LitElement {
               type="checkbox"
               .checked=${this.form.oneOff}
               @change=${(event: Event) => {
-                this.form = {
-                  ...this.form,
+                this.edit({
                   oneOff: (event.target as HTMLInputElement).checked,
-                };
+                  // A one-off has no frequency; unchecking it starts
+                  // from monthly instead of leaving it null.
+                  frequency: this.form.frequency ?? "monthly",
+                });
               }}
             />
             <label for="bill-oneoff">One-off (no repeats)</label>
@@ -470,12 +493,10 @@ export class ScreenBillEdit extends LitElement {
                   <label for="bill-frequency">Repeats</label>
                   <select
                     id="bill-frequency"
-                    .value=${this.form.frequency ?? "monthly"}
                     @change=${(event: Event) => {
-                      this.form = {
-                        ...this.form,
+                      this.edit({
                         frequency: (event.target as HTMLSelectElement).value as FrequencyName,
-                      };
+                      });
                     }}
                   >
                     ${FREQUENCIES.map((f) => html`<option value=${f.name}>${f.label}</option>`)}
@@ -489,10 +510,7 @@ export class ScreenBillEdit extends LitElement {
               type="date"
               .value=${this.form.anchorDate}
               @change=${(event: Event) => {
-                this.form = {
-                  ...this.form,
-                  anchorDate: (event.target as HTMLInputElement).value,
-                };
+                this.edit({ anchorDate: (event.target as HTMLInputElement).value });
               }}
             />
           </div>
@@ -513,7 +531,7 @@ export class ScreenBillEdit extends LitElement {
             id="bill-notes"
             .value=${this.form.notes}
             @input=${(event: Event) => {
-              this.form = { ...this.form, notes: (event.target as HTMLTextAreaElement).value };
+              this.edit({ notes: (event.target as HTMLTextAreaElement).value });
             }}
           ></textarea>
         </div>
@@ -535,10 +553,7 @@ export class ScreenBillEdit extends LitElement {
                       type="date"
                       .value=${this.form.endDate}
                       @change=${(event: Event) => {
-                        this.form = {
-                          ...this.form,
-                          endDate: (event.target as HTMLInputElement).value,
-                        };
+                        this.edit({ endDate: (event.target as HTMLInputElement).value });
                       }}
                     />
                     <button

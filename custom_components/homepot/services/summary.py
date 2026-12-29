@@ -30,6 +30,7 @@ from ..domain.models import IncomeInput, SplitMethod, frequency_from_name
 from ..domain.money import recurring_monthly_average_pence, round_half_up_div
 from ..domain.summary import leftover_monthly, leftover_this_month
 from ..store import BillRecord, StoreData
+from . import bills as bill_service
 from . import entries as entry_service
 
 
@@ -48,23 +49,6 @@ def _income_inputs(data: StoreData) -> list[IncomeInput]:
         )
         for income in data["incomes"].values()
     ]
-
-
-def _active_recurring_bills(data: StoreData, today: date) -> list[BillRecord]:
-    """Recurring bills that are running as of ``today`` (plan §4)."""
-    active: list[BillRecord] = []
-    for bill in data["bills"].values():
-        if bill["one_off"] or bill["frequency"] is None:
-            continue
-        if date.fromisoformat(bill["anchor_date"]) > today:
-            continue  # not started yet
-        if (
-            bill["end_date"] is not None
-            and date.fromisoformat(bill["end_date"]) < today
-        ):
-            continue  # already ended
-        active.append(bill)
-    return active
 
 
 def _bill_monthly_share(
@@ -183,7 +167,7 @@ def my_summary(data: StoreData, member_id: str, today: date) -> dict[str, Any]:
     )
     recurring_share = sum(
         _bill_monthly_share(data, bill, member_id, today)
-        for bill in _active_recurring_bills(data, today)
+        for bill in bill_service.active_recurring_bills(data, today)
     )
     planned_goals = sum(
         _goal_planned_share(data, goal_id, member_id, today)

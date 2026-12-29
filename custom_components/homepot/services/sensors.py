@@ -7,8 +7,9 @@ pence throughout; the sensor entities are a thin presentation layer
 over these pure functions.
 
 "Active recurring bill" matches the Budget view (plan §4): recurring,
-anchored on or before today, and not ended before today. One-offs have
-no monthly average and are excluded from the monthly/yearly totals.
+and active for the current month (see ``services.bills``). One-offs
+have no monthly average and are excluded from the monthly/yearly
+totals.
 """
 
 from __future__ import annotations
@@ -17,26 +18,10 @@ from datetime import date
 
 from ..domain.models import frequency_from_name
 from ..domain.money import annual_pence, recurring_monthly_average_pence
-from ..store import BillRecord, StoreData
+from ..store import StoreData
+from . import bills as bill_service
 from . import entries as entry_service
 from .goals import saved_for
-
-
-def _active_recurring_bills(data: StoreData, today: date) -> list[BillRecord]:
-    """Recurring bills running as of ``today`` (the Budget view's set)."""
-    active: list[BillRecord] = []
-    for bill in data["bills"].values():
-        if bill["one_off"] or bill["frequency"] is None:
-            continue
-        if date.fromisoformat(bill["anchor_date"]) > today:
-            continue  # not started yet
-        if (
-            bill["end_date"] is not None
-            and date.fromisoformat(bill["end_date"]) < today
-        ):
-            continue  # already ended
-        active.append(bill)
-    return active
 
 
 def monthly_bills_total(data: StoreData, today: date) -> int:
@@ -46,7 +31,7 @@ def monthly_bills_total(data: StoreData, today: date) -> int:
     bill contributes its monthly average; one-offs contribute nothing.
     """
     total = 0
-    for bill in _active_recurring_bills(data, today):
+    for bill in bill_service.active_recurring_bills(data, today):
         if bill["frequency"] is None:  # filtered upstream; keep mypy happy
             continue
         frequency = frequency_from_name(bill["frequency"])
@@ -62,7 +47,7 @@ def yearly_bills_total(data: StoreData, today: date) -> int:
     expected and correct.
     """
     total = 0
-    for bill in _active_recurring_bills(data, today):
+    for bill in bill_service.active_recurring_bills(data, today):
         if bill["frequency"] is None:  # filtered upstream; keep mypy happy
             continue
         frequency = frequency_from_name(bill["frequency"])

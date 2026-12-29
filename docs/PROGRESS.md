@@ -849,3 +849,102 @@ The owner chose "run ha-mcp on the sandbox"; everything below follows from that 
 - **The dev loop now needs sudo**: the Marketplace-managed component
   folder is root-owned (the plan anticipated this); dev copies use
   `sudo rsync` and keep it root-owned.
+
+## Feedback round 1 — 2026-12-29 (release 1.0.1)
+
+The owner's first real-use session produced five items (`docs/FEEDBACK.md`);
+investigating them turned up two plan §4 gaps as well.
+
+### What was fixed
+
+- **Feedback 1a — schedule edits never re-synced entries** (`api/bills.py`,
+  `services/entries.py`; plan §4: entries are created "after any bill
+  change"). `bills/update` only recalculated existing entries and
+  `bills/end` did nothing to them, so moving a bill's first due date
+  into December left December with no entries until the midnight sync —
+  Overview and My money showed nothing in the meantime. New
+  `reconcile_bill_entries`: drops the current month's unpaid,
+  non-overridden, non-skipped entries the new schedule no longer
+  produces (with their reminder claims) and creates the missing ones;
+  `bills_update` and `bills_end` call it (then recompute).
+- **Feedback 1b — a bill due later this month was ignored** by the
+  Budget view. `_active_recurring_bills` (duplicated in
+  `services/summary.py` and `services/sensors.py`) required
+  `anchor_date <= today`, so bills anchored 31 Dec were invisible on
+  29 Dec: My money recurring share £0.00 (should be £605.00), left over
+  £1,600 instead of £995, monthly/yearly sensors £0. One shared
+  `services/bills.py::active_recurring_bills` now uses a month-overlap
+  rule: a month counts a bill when its anchor month is on or before it
+  and its end month is not before it.
+- **Feedback 2 — Repeats reset to Weekly when editing** (also the
+  income editor's frequency, the goal type, the Bills filters and the
+  reminder-target picker). Lit commits a select's `.value` before its
+  `<option>` children exist, so a real browser keeps the first option;
+  happy-dom masked it. `frontend/src/forms.ts::syncSelect()` sets the
+  select's value in `updated()`, once the options exist — deterministic
+  everywhere and testable. Unchecking "One-off" now defaults the
+  frequency to monthly (it was left null → "frequency is required").
+- **Feedback 3 — no feedback on Save.** The bill editor shows the
+  Settings-style `Saved.` banner (`role="status"`, cleared on the next
+  edit); My money and Goals show it after a dialog save.
+- **Feedback 4 — own share on the Bills list.** Bill payloads now
+  include `shares` (computed by `compute_entry_shares`, the same
+  calculator entries use); the Bills list renders "Your share £545.00"
+  under the total when the caller is in the split.
+- **Feedback 5 — goal target was free text.** `<input type="month">`
+  is unsupported in Firefox; the goal editor now uses `<input
+  type="date">` labelled "Target date", stores the chosen date as
+  `target_date` (the plan's projection maths uses its month), and the
+  goal card shows "by 15 March 2027" (`dateLabel`).
+- **Optional (plan §4 gaps)**: `profile/update` with
+  `share_income_for_splits` recalculates unpaid income-method entries;
+  turning a member off (or erasing them) recalculates equal and income
+  splits among the remaining active participants and flags percent and
+  amount splits "Needs review" (blocked: no new entries, entries left
+  untouched; reactivating reverses it). The member-off confirm dialog
+  also lists affected joint goals, and the Overview's needs-review
+  note covers both causes.
+
+### Decisions recorded this session
+
+- **Blocked split** = no active participant left, or a percent/amount
+  split with a turned-off participant. `split_blocked()` gates
+  `sync_bill_entries` and `recompute_bill_entries`; `bill_needs_review`
+  combines it with the income fallback flag.
+- **Reconcile keeps history**: paid, overridden and skipped entries
+  and past months are never removed by a schedule change.
+- **`syncSelect` in `updated()`** rather than `?selected` on options:
+  happy-dom ignores `selected` on options inserted with the attribute
+  (selects index 1); the lifecycle sync is deterministic in browsers
+  and tests. `?selected` was dropped from the touched pickers.
+- **Goal target date**: any ISO date is stored and displayed; the
+  plan's month-based projection and Overdue rule are unchanged.
+
+### Test results (this session)
+
+- Pytest: **242 passed** (+19: reconcile unit tests, member on/off
+  recalculation and blocked splits, month-overlap summary/sensor
+  cases, API tests for the anchor-edit scenario, end-date cleanup,
+  bill shares, income-method shares, member-off recalculation and
+  consent recompute); domain branch coverage **100%**; ruff + mypy
+  strict clean.
+- Vitest: **144 passed** across 16 files (new `bill-edit.test.ts`;
+  `Your share` bills-screen cases; income frequency + Saved.;
+  goal date picker + Saved.; `dateLabel`); tsc/eslint/prettier clean.
+  Bundle 186,990 B (40,440 gzipped).
+- Real-browser check (temporary HA user + member, cleaned up after):
+  **6/6** — existing bill shows "Monthly", save shows "Saved.",
+  throwaway bill deleted, goal target is a `type="date"` input, no
+  console/page errors. Detail in `docs/TESTING.md`.
+- Sandbox data check after deploy: My money recurring share £605.00
+  (was £0.00), left over £995.00 (was £1,600.00), monthly sensor
+  £1,115.00 (was £0); bills' shares Rent {etany 54500, Partner 45000},
+  Electricity + Gas {6000, 6000}.
+
+### Sandbox state after this session
+
+- Build deployed to the sandbox; Marketplace update to `v1.0.1`
+  verified after the tag (recorded in `docs/TESTING.md`).
+- Household data unchanged (etany + Partner, two bills, two entries,
+  India Trip goal); the throwaway check user was erased; logs clean
+  apart from the standing custom-integration warning.

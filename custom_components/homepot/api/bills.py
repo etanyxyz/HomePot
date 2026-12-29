@@ -8,6 +8,7 @@ syncs its entries; editing one recalculates its unpaid entries.
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 
 import probatio
@@ -77,6 +78,19 @@ def _fire(hass: HomeAssistant) -> None:
     hass.bus.async_fire(EVENT_CHANGED, {"area": "bills"})
 
 
+def _bill_payload(
+    data: store.StoreData, bill: store.BillRecord, now: date
+) -> dict[str, Any]:
+    """The bill view plus ``shares``: each participant's share of the
+    bill's next occurrence (the same calculator entries use), so the
+    Bills list can show the member's own share beside the total.
+    """
+    return {
+        **bill_view(bill),
+        "shares": entry_service.compute_entry_shares(data, bill, now),
+    }
+
+
 def _bill_fields(
     msg: dict[str, Any], data: store.StoreData, amount: int
 ) -> dict[str, Any]:
@@ -107,10 +121,16 @@ def _bill_fields(
 async def bills_list(
     hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> dict[str, Any]:
-    """Every bill, allow-listed (visible to all members)."""
+    """Every bill, allow-listed, with the shares of each participant."""
     runtime = require_runtime(hass)
     require_active_member(hass, connection)
-    return {"bills": [bill_view(b) for b in bill_service.list_bills(runtime.data)]}
+    now = today(hass)
+    return {
+        "bills": [
+            _bill_payload(runtime.data, bill, now)
+            for bill in bill_service.list_bills(runtime.data)
+        ]
+    }
 
 
 @api_command(
@@ -156,7 +176,7 @@ async def bills_create(
             entry_service.sync_bill_entries(runtime.data, bill, now)
         await runtime.store.async_save(runtime.data)
     _fire(hass)
-    return {"bill": bill_view(bill)}
+    return {"bill": _bill_payload(runtime.data, bill, now)}
 
 
 @api_command(
@@ -177,7 +197,12 @@ async def bills_create(
 async def bills_update(
     hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> dict[str, Any]:
-    """Edit a bill and recalculate its unpaid entries from now on."""
+    """Edit a bill, then resync and recalculate its unpaid entries.
+
+    A schedule change (anchor, frequency, one-off, end date) moves the
+    current month's unpaid entries with it — plan §4: entries are
+    created "after any bill change", not only at midnight.
+    """
     runtime = require_runtime(hass)
     require_active_member(hass, connection)
     now = today(hass)
@@ -189,26 +214,33 @@ async def bills_update(
             bill = bill_service.update_bill(
                 runtime.data, msg["bill_id"], fields, msg["revision"]
             )
+            entry_service.reconcile_bill_entries(runtime.data, bill, now)
             entry_service.recompute_bill_entries(runtime.data, bill, now)
         await runtime.store.async_save(runtime.data)
     _fire(hass)
-    return {"bill": bill_view(bill)}
+    return {"bill": _bill_payload(runtime.data, bill, now)}
 
 
 @api_command({"type": "homepot/bills/end", "bill_id": str, "end_date": str})
 async def bills_end(
     hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> dict[str, Any]:
-    """End a bill on a date; its history is kept (plan §4)."""
+    """End a bill on a date; its history is kept (plan §4).
+
+    Unpaid current-month entries after the end date disappear with the
+    schedule; paid, overridden and skipped ones stay as history.
+    """
     runtime = require_runtime(hass)
     require_active_member(hass, connection)
     end_date = iso_date(msg["end_date"], "end_date")
+    now = today(hass)
     async with runtime.lock:
         with service_errors():
             bill = bill_service.end_bill(runtime.data, msg["bill_id"], end_date)
+            entry_service.reconcile_bill_entries(runtime.data, bill, now)
         await runtime.store.async_save(runtime.data)
     _fire(hass)
-    return {"bill": bill_view(bill)}
+    return {"bill": _bill_payload(runtime.data, bill, now)}
 
 
 @api_command({"type": "homepot/bills/delete", "bill_id": str})

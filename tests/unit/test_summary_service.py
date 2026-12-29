@@ -259,6 +259,47 @@ def test_my_summary_excludes_ended_and_future_bills() -> None:
     assert result["recurring_bill_share"] == 60000  # only "running"
 
 
+def test_my_summary_counts_a_bill_anchored_later_this_month() -> None:
+    """A bill whose first due date is later this month is already one of
+    this month's bills (its entry exists), so the Budget view counts it."""
+    data = empty_data()
+    add_member(data, "m1")
+    add_member(data, "m2")
+    add_bill(data, "late", amount=120000, anchor=date(2027, 3, 25))  # TODAY is 15 Mar
+    sync(data)
+
+    result = summary_service.my_summary(data, "m1", TODAY)
+
+    assert result["recurring_bill_share"] == 60000
+
+
+def test_my_summary_counts_a_bill_that_ended_this_month_only() -> None:
+    """A bill that ended earlier this month was still due once this
+    month; one that ended last month no longer counts."""
+    data = empty_data()
+    add_member(data, "m1")
+    add_member(data, "m2")
+    add_bill(
+        data,
+        "ended-this-month",
+        amount=120000,
+        anchor=date(2027, 1, 1),
+        end_date=date(2027, 3, 10),
+    )
+    add_bill(
+        data,
+        "ended-last-month",
+        amount=120000,
+        anchor=date(2027, 1, 1),
+        end_date=date(2027, 2, 28),
+    )
+    sync(data)
+
+    result = summary_service.my_summary(data, "m1", TODAY)
+
+    assert result["recurring_bill_share"] == 60000
+
+
 def test_my_summary_non_participant_pays_zero() -> None:
     data = empty_data()
     add_member(data, "m1")

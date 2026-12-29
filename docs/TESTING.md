@@ -673,3 +673,61 @@ logs."* — **22/22 checks, JOURNEY PASSED**
 - [x] No secrets or real financial data in the repository or its
       history (test credentials live outside the repo; sandbox data
       is made-up).
+
+---
+
+## Feedback round 1 — 2026-12-29
+
+### Automated (sandbox venv, HA 2026.12.2 test harness)
+
+- `pytest tests/unit tests/integration -q` → **242 passed** (223 from
+  the 1.0.0 line + 19 new):
+  - entries reconcile (unit, 7): anchor move replaces the current
+    month's entry; future-anchor edit creates it at once; frequency
+    change drops stale unpaid entries; paid, overridden, skipped and
+    past entries stay; end date drops later entries; reminder claims
+    of removed entries go.
+  - member on/off (unit, 3): equal and income splits recalculate among
+    the rest and restore on re-activation; percent splits are flagged
+    and create no new entries while blocked; nobody-left blocks equal.
+  - summary and sensors (unit, 3): a bill anchored later this month
+    counts; one that ended this month counts, one ended last month
+    does not.
+  - API (integration, 6): the owner's scenario — create a bill with a
+    future anchor, update the anchor into this month, entry exists
+    immediately; end-date cleanup; `bills/list` shares (amount and
+    income splits); member-off recalculation + needs-review flag and
+    restore; consent change recalculates income-method entries.
+- Domain branch coverage **100%**; ruff check/format and mypy strict
+  clean.
+
+### Frontend (VM node:26-alpine container)
+
+- Vitest: **144 passed** across 16 files — new `bill-edit.test.ts`
+  (monthly bill shows Monthly in Repeats; unchecking One-off defaults
+  to monthly and saves that; Saved. status); bills screen (Your share
+  shown, omitted when the member is not a participant); my-money
+  (income editor shows its own frequency; Saved. after save); goals
+  (target is a `type="date"` input; `target_date` sent; Saved.);
+  `dateLabel` tests.
+- tsc, ESLint, Prettier clean. Build: **186,990 B** (40,440 gzipped).
+
+### Real-browser check (Chromium against the sandbox)
+
+- A throwaway HA user + HomePot member was created for the check and
+  erased afterwards; **6/6**:
+  1. an existing monthly bill opens with "Monthly" in Repeats (was
+     "Weekly") and its first due date shown;
+  2. creating a one-off bill shows the "Saved." confirmation;
+  3. the throwaway bill deletes cleanly;
+  4. the goal editor's target is a native `type="date"` input;
+  5. zero console or page errors.
+- Household data verified unchanged afterwards (members, bills,
+  revisions and entries identical; temporary HA user removed).
+
+### Owner's data after deploy
+
+- My money: recurring bills share **£605.00** (was £0.00), left over
+  **£995.00** (was £1,600.00); monthly sensor **£1,115.00** (was £0).
+- Bills list shares: Rent etany £545.00 / Partner £450.00;
+  Electricity + Gas £60.00 each.

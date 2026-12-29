@@ -467,6 +467,318 @@ def test_income_change_recomputes_income_bills_only() -> None:
     assert equal_entry["shares"] == {"m1": 50000, "m2": 50000}
 
 
+# --- entries: reconcile after a bill change (plan §4) --------------------------
+
+
+def test_reconcile_moves_the_entry_when_the_anchor_moves() -> None:
+    data = empty_data()
+    add_member(data, "m1")
+    bill = bill_service.create_bill(
+        data,
+        date(2027, 3, 15),
+        "Rent",
+        "housing",
+        100000,
+        False,
+        "monthly",
+        date(2027, 3, 10),
+        equal_split(["m1"]),
+    )
+    entry_service.sync_bill_entries(data, bill, date(2027, 3, 15))
+    assert [e["due_date"] for e in data["entries"].values()] == ["2027-03-10"]
+
+    bill_service.update_bill(
+        data, bill["id"], {"anchor_date": "2027-03-25"}, bill["revision"]
+    )
+    made = entry_service.reconcile_bill_entries(data, bill, date(2027, 3, 15))
+
+    assert [e["due_date"] for e in data["entries"].values()] == ["2027-03-25"]
+    assert [e["due_date"] for e in made] == ["2027-03-25"]
+
+
+def test_reconcile_creates_the_entry_after_an_anchor_edit_from_the_future() -> None:
+    """The owner's case: a bill added with a future first due, then moved
+    into this month — the entry must appear at once, not at midnight."""
+    data = empty_data()
+    add_member(data, "m1")
+    bill = bill_service.create_bill(
+        data,
+        date(2027, 3, 15),
+        "Rent",
+        "housing",
+        100000,
+        False,
+        "monthly",
+        date(2027, 6, 1),
+        equal_split(["m1"]),
+    )
+    assert entry_service.sync_bill_entries(data, bill, date(2027, 3, 15)) == []
+
+    bill_service.update_bill(
+        data, bill["id"], {"anchor_date": "2027-03-20"}, bill["revision"]
+    )
+    made = entry_service.reconcile_bill_entries(data, bill, date(2027, 3, 15))
+
+    assert [e["due_date"] for e in made] == ["2027-03-20"]
+    assert len(entry_service.month_entries(data, 2027, 3)) == 1
+
+
+def test_reconcile_frequency_change_drops_stale_unpaid_entries() -> None:
+    data = empty_data()
+    add_member(data, "m1")
+    bill = bill_service.create_bill(
+        data,
+        date(2027, 3, 15),
+        "Rent",
+        "housing",
+        100000,
+        False,
+        "fortnightly",
+        date(2027, 3, 1),
+        equal_split(["m1"]),
+    )
+    entry_service.sync_bill_entries(data, bill, date(2027, 3, 15))
+    assert sorted(e["due_date"] for e in data["entries"].values()) == [
+        "2027-03-01",
+        "2027-03-15",
+        "2027-03-29",
+    ]
+
+    bill_service.update_bill(
+        data, bill["id"], {"frequency": "monthly"}, bill["revision"]
+    )
+    entry_service.reconcile_bill_entries(data, bill, date(2027, 3, 15))
+
+    assert [e["due_date"] for e in data["entries"].values()] == ["2027-03-01"]
+
+
+def test_reconcile_keeps_paid_overridden_skipped_and_past() -> None:
+    data = empty_data()
+    add_member(data, "m1")
+    bill = bill_service.create_bill(
+        data,
+        date(2027, 1, 15),
+        "Rent",
+        "housing",
+        100000,
+        False,
+        "monthly",
+        date(2027, 1, 10),
+        equal_split(["m1"]),
+    )
+    entry_service.sync_bill_entries(data, bill, date(2027, 3, 15))
+    by_due = {e["due_date"]: e for e in data["entries"].values()}
+    # Jan is history; Feb is paid; the current month's entry is skipped.
+    entry_service.set_share_paid(
+        data, by_due["2027-02-10"]["id"], "m1", date(2027, 2, 10)
+    )
+    entry_service.skip_entry(data, by_due["2027-03-10"]["id"])
+
+    bill_service.update_bill(
+        data, bill["id"], {"anchor_date": "2027-03-25"}, bill["revision"]
+    )
+    entry_service.reconcile_bill_entries(data, bill, date(2027, 3, 15))
+
+    dues = sorted(e["due_date"] for e in data["entries"].values())
+    assert dues == ["2027-01-10", "2027-02-10", "2027-03-10", "2027-03-25"]
+
+
+def test_reconcile_keeps_overridden_entries() -> None:
+    data = empty_data()
+    add_member(data, "m1")
+    bill = bill_service.create_bill(
+        data,
+        date(2027, 3, 15),
+        "Rent",
+        "housing",
+        100000,
+        False,
+        "monthly",
+        date(2027, 3, 10),
+        equal_split(["m1"]),
+    )
+    entry_service.sync_bill_entries(data, bill, date(2027, 3, 15))
+    entry = next(iter(data["entries"].values()))
+    entry_service.update_entry(data, entry["id"], {"amount": 4242})
+
+    bill_service.update_bill(
+        data, bill["id"], {"anchor_date": "2027-03-25"}, bill["revision"]
+    )
+    entry_service.reconcile_bill_entries(data, bill, date(2027, 3, 15))
+
+    dues = sorted(e["due_date"] for e in data["entries"].values())
+    assert dues == ["2027-03-10", "2027-03-25"]  # the overridden edit stays
+
+
+def test_reconcile_after_end_drops_entries_after_the_end_date() -> None:
+    data = empty_data()
+    add_member(data, "m1")
+    bill = bill_service.create_bill(
+        data,
+        date(2027, 3, 15),
+        "Rent",
+        "housing",
+        100000,
+        False,
+        "fortnightly",
+        date(2027, 3, 1),
+        equal_split(["m1"]),
+    )
+    entry_service.sync_bill_entries(data, bill, date(2027, 3, 15))
+
+    bill_service.end_bill(data, bill["id"], date(2027, 3, 15))
+    entry_service.reconcile_bill_entries(data, bill, date(2027, 3, 15))
+
+    assert sorted(e["due_date"] for e in data["entries"].values()) == [
+        "2027-03-01",
+        "2027-03-15",
+    ]
+
+
+def test_reconcile_drops_reminder_claims_of_removed_entries() -> None:
+    data = empty_data()
+    add_member(data, "m1")
+    bill = bill_service.create_bill(
+        data,
+        date(2027, 3, 15),
+        "Rent",
+        "housing",
+        100000,
+        False,
+        "monthly",
+        date(2027, 3, 10),
+        equal_split(["m1"]),
+    )
+    entry_service.sync_bill_entries(data, bill, date(2027, 3, 15))
+    entry = next(iter(data["entries"].values()))
+    data["reminders_sent"][f"{entry['id']}:m1"] = "2027-03-15T09:00:00+00:00"
+
+    bill_service.update_bill(
+        data, bill["id"], {"anchor_date": "2027-03-25"}, bill["revision"]
+    )
+    entry_service.reconcile_bill_entries(data, bill, date(2027, 3, 15))
+
+    assert data["reminders_sent"] == {}
+
+
+# --- entries: member turned on / off (plan §4 members) --------------------------
+
+
+def test_member_off_recalculates_equal_and_income_splits() -> None:
+    data = empty_data()
+    add_member(data, "m1", share_income=True)
+    add_member(data, "m2", share_income=True)
+    income_service.create_income(
+        data, "m1", "Salary", 300000, False, "monthly", date(2027, 1, 1)
+    )
+    income_service.create_income(
+        data, "m2", "Salary", 300000, False, "monthly", date(2027, 1, 1)
+    )
+    equal = bill_service.create_bill(
+        data,
+        date(2027, 3, 1),
+        "Wifi",
+        "utility",
+        60000,
+        False,
+        "monthly",
+        date(2027, 3, 1),
+        equal_split(["m1", "m2"]),
+    )
+    income_bill = bill_service.create_bill(
+        data,
+        date(2027, 3, 1),
+        "Tax",
+        "housing",
+        90000,
+        False,
+        "monthly",
+        date(2027, 3, 1),
+        income_split(["m1", "m2"]),
+    )
+    entry_service.sync_all_entries(data, date(2027, 3, 15))
+
+    data["members"]["m2"]["active"] = False
+    changed = entry_service.recalc_on_member_change(data, date(2027, 3, 15))
+
+    assert changed >= 2
+    equal_entry = next(
+        e for e in data["entries"].values() if e["bill_id"] == equal["id"]
+    )
+    tax_entry = next(
+        e for e in data["entries"].values() if e["bill_id"] == income_bill["id"]
+    )
+    assert equal_entry["shares"] == {"m1": 60000}
+    assert tax_entry["shares"] == {"m1": 90000}
+    assert equal["needs_review"] is False
+    assert income_bill["needs_review"] is False
+
+    # Turning the member back on recalculates them in again.
+    data["members"]["m2"]["active"] = True
+    entry_service.recalc_on_member_change(data, date(2027, 3, 15))
+    assert equal_entry["shares"] == {"m1": 30000, "m2": 30000}
+    assert tax_entry["shares"] == {"m1": 45000, "m2": 45000}
+
+
+def test_member_off_blocks_percent_and_amount_splits() -> None:
+    data = empty_data()
+    add_member(data, "m1")
+    add_member(data, "m2")
+    percent_bill = bill_service.create_bill(
+        data,
+        date(2027, 3, 1),
+        "Council",
+        "housing",
+        100000,
+        False,
+        "monthly",
+        date(2027, 3, 1),
+        {"method": "percent", "participants": ["m1", "m2"], "values": [6000, 4000]},
+    )
+    entry_service.sync_bill_entries(data, percent_bill, date(2027, 3, 15))
+    assert percent_bill["needs_review"] is False
+    entry = next(iter(data["entries"].values()))
+    assert entry["shares"] == {"m1": 60000, "m2": 40000}
+
+    data["members"]["m2"]["active"] = False
+    entry_service.recalc_on_member_change(data, date(2027, 3, 15))
+    assert percent_bill["needs_review"] is True
+    # The flagged bill keeps its stored shares and creates no new entries.
+    assert entry["shares"] == {"m1": 60000, "m2": 40000}
+    assert entry_service.sync_bill_entries(data, percent_bill, date(2027, 4, 1)) == []
+    assert percent_bill["needs_review"] is True
+
+    # Turning the member back on clears the flag and entries resume.
+    data["members"]["m2"]["active"] = True
+    entry_service.recalc_on_member_change(data, date(2027, 4, 1))
+    assert percent_bill["needs_review"] is False
+    made = entry_service.sync_bill_entries(data, percent_bill, date(2027, 4, 1))
+    assert [e["due_date"] for e in made] == ["2027-04-01"]
+
+
+def test_member_off_with_everyone_off_blocks_equal_splits() -> None:
+    data = empty_data()
+    add_member(data, "m1")
+    bill = bill_service.create_bill(
+        data,
+        date(2027, 3, 1),
+        "Rent",
+        "housing",
+        100000,
+        False,
+        "monthly",
+        date(2027, 3, 1),
+        equal_split(["m1"]),
+    )
+    entry_service.sync_bill_entries(data, bill, date(2027, 3, 15))
+
+    data["members"]["m1"]["active"] = False
+    entry_service.recalc_on_member_change(data, date(2027, 3, 15))
+
+    assert bill["needs_review"] is True
+    assert entry_service.sync_bill_entries(data, bill, date(2027, 4, 1)) == []
+
+
 # --- entries: pay / skip / month ------------------------------------------
 
 
