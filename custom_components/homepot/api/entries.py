@@ -1,8 +1,9 @@
 """Month view and entry commands (plan §3 "Month" group).
 
-Bills and their entries are visible to all active members; a member ticks
-their own or others' shares paid, skips an occurrence, or edits one
-directly (an edit marks it overridden so later changes leave it alone).
+Bills and their entries are visible to all active members; a member may
+edit one occurrence directly (an edit marks it overridden so later bill
+or income changes leave it alone). Payment state is not tracked
+(feedback round 2).
 """
 
 from __future__ import annotations
@@ -20,7 +21,6 @@ from .auth import (
     ApiError,
     api_command,
     entry_view,
-    iso_date,
     positive_pence,
     require_active_member,
     require_runtime,
@@ -68,31 +68,6 @@ async def month_get(
 
 @api_command(
     {
-        "type": "homepot/entries/set_share_paid",
-        "entry_id": str,
-        "member_id": str,
-        probatio.Optional("paid_on"): str,
-    }
-)
-async def entries_set_share_paid(
-    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
-) -> dict[str, Any]:
-    """Mark one participant's share of an entry paid."""
-    runtime = require_runtime(hass)
-    require_active_member(hass, connection)
-    paid_on = iso_date(msg.get("paid_on", today(hass).isoformat()), "paid_on")
-    async with runtime.lock:
-        with service_errors():
-            entry = entry_service.set_share_paid(
-                runtime.data, msg["entry_id"], msg["member_id"], paid_on
-            )
-        await runtime.store.async_save(runtime.data)
-    _fire(hass)
-    return {"entry": entry_view(entry)}
-
-
-@api_command(
-    {
         "type": "homepot/entries/update",
         "entry_id": str,
         probatio.Optional("name"): str,
@@ -131,24 +106,7 @@ async def entries_update(
     return {"entry": entry_view(entry)}
 
 
-@api_command({"type": "homepot/entries/skip", "entry_id": str})
-async def entries_skip(
-    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
-) -> dict[str, Any]:
-    """Skip an entry so it is not chased."""
-    runtime = require_runtime(hass)
-    require_active_member(hass, connection)
-    async with runtime.lock:
-        with service_errors():
-            entry = entry_service.skip_entry(runtime.data, msg["entry_id"])
-        await runtime.store.async_save(runtime.data)
-    _fire(hass)
-    return {"entry": entry_view(entry)}
-
-
 def register(hass: HomeAssistant) -> None:
     """Register the month and entry commands."""
     websocket_api.async_register_command(hass, month_get)
-    websocket_api.async_register_command(hass, entries_set_share_paid)
     websocket_api.async_register_command(hass, entries_update)
-    websocket_api.async_register_command(hass, entries_skip)

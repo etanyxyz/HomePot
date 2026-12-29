@@ -899,9 +899,9 @@ export class ScreenSettings extends LitElement {
             <label for="set-publish-sensors">Publish household sensors</label>
             <p class="warning">
               Turning this on creates Home Assistant sensor entities — monthly and yearly bills
-              totals, unpaid bills this month, the next bill due, and one progress sensor per joint
-              goal. Every Home Assistant user can see them; no personal data is published. Turning
-              it off removes the entities.
+              totals, the next bill due, and one progress sensor per joint goal. Every Home
+              Assistant user can see them; no personal data is published. Turning it off removes the
+              entities.
             </p>
           </div>
         </div>

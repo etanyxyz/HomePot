@@ -23,10 +23,12 @@ from .const import DOMAIN
 #: Storage file key and schema versions (plan §3 data model).
 #: Minor 2 added the incomes, bills and entries collections (plan phase 4);
 #: minor 3 added the goals and contributions collections (plan phase 6);
-#: minor 4 added the reminders_sent collection (plan phase 8).
+#: minor 4 added the reminders_sent collection (plan phase 8);
+#: minor 5 dropped the paid and skipped entry fields (feedback round 2:
+#: no payment tracking — entries keep only an ``overridden`` flag).
 STORE_KEY: Final = "homepot"
 STORE_VERSION: Final = 1
-STORE_MINOR_VERSION: Final = 4
+STORE_MINOR_VERSION: Final = 5
 
 
 class MemberRecord(TypedDict):
@@ -107,9 +109,7 @@ class EntryRecord(TypedDict):
     amount: int
     #: member id -> pence owed.
     shares: dict[str, int]
-    #: member id -> ISO date that share was paid.
-    paid: dict[str, str]
-    skipped: bool
+    #: Direct edit: recalculations leave it alone (plan §4).
     overridden: bool
 
 
@@ -160,7 +160,7 @@ class StoreData(TypedDict):
     contributions: dict[str, ContributionRecord]
     #: Reminder bookkeeping (plan §6): ``"<entry_id>:<member_id>"`` → the
     #: ISO datetime the reminder was sent. Guarantees a member is
-    #: reminded about a given entry's unpaid share at most once.
+    #: reminded about a given entry's share at most once.
     reminders_sent: dict[str, str]
     settings: SettingsRecord
 
@@ -223,6 +223,21 @@ def _ensure_schema(data: Mapping[str, Any]) -> dict[str, Any]:
     return filled
 
 
+def _drop_entry_payment_fields(data: dict[str, Any]) -> dict[str, Any]:
+    """Minor 5: drop paid/skipped state from every stored entry.
+
+    Feedback round 2 removed payment tracking; ``overridden`` stays
+    (direct edits are still allowed). Idempotent.
+    """
+    entries = data.get("entries")
+    if isinstance(entries, dict):
+        for entry in entries.values():
+            if isinstance(entry, dict):
+                entry.pop("paid", None)
+                entry.pop("skipped", None)
+    return data
+
+
 async def async_migrate(
     old_version: int, old_minor_version: int, data: dict[str, Any]
 ) -> dict[str, Any]:
@@ -232,13 +247,14 @@ async def async_migrate(
     never guesses at data it does not understand (plan §3). Minor 2
     added the incomes, bills and entries collections (plan phase 4);
     minor 3 added goals and contributions (plan phase 6); minor 4 added
-    reminders_sent (plan phase 8). All are additive, so the same
-    fill-in-missing-collections pass serves.
+    reminders_sent (plan phase 8); minor 5 dropped the paid and skipped
+    entry fields (feedback round 2). The additive fill-in pass serves
+    every source, then the entry fields are dropped.
     """
     if (old_version, old_minor_version) == (STORE_VERSION, STORE_MINOR_VERSION):
         return data
-    if (old_version, old_minor_version) in ((1, 1), (1, 2), (1, 3)):
-        return _ensure_schema(data)
+    if (old_version, old_minor_version) in ((1, 1), (1, 2), (1, 3), (1, 4)):
+        return _drop_entry_payment_fields(_ensure_schema(data))
     raise NotImplementedError(
         f"HomePot storage {old_version}.{old_minor_version} cannot be migrated"
     )

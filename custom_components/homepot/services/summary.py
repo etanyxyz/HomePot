@@ -3,9 +3,9 @@
 Pure store-document logic; the API layer only validates and responds.
 Three figures, each answering one screen's need:
 
-- ``household_pot`` — the Overview pot: this month's bill categories
-  with what is paid and what is still unpaid, plus the bills flagged
-  "Needs review". Household-level: no private data (plan §5).
+- ``household_pot`` — the Overview pot: this month's bill totals by
+  category and their grand total, plus the bills flagged "Needs
+  review". Household-level: no private data (plan §5).
 - ``my_summary`` — the own-view left-over figures (plan §4):
   ``recurring income - own share of recurring bills - own planned goal
   contributions``, as monthly figures; the this-month view adds the
@@ -110,33 +110,22 @@ def _goal_planned_share(
 
 
 def household_pot(data: StoreData, year: int, month: int) -> dict[str, Any]:
-    """The Overview pot: category totals with paid/unpaid, plus review.
+    """The Overview pot: this month's bill totals by category, plus review.
 
-    Skipped entries are excluded (the member chose not to pay them).
-    ``total`` sums the shares actually owed; ``paid`` sums the shares
-    whose member has ticked paid.
+    ``total`` is the grand total of every bill due in the month (each
+    entry's shares sum to the bill's amount). Payment state is not
+    tracked (feedback round 2).
     """
-    categories: dict[str, dict[str, int]] = {}
+    categories: dict[str, int] = {}
     total = 0
-    paid = 0
     for entry in entry_service.month_entries(data, year, month):
-        if entry["skipped"]:
-            continue
-        category = entry["category"]
-        slot = categories.setdefault(category, {"total": 0, "paid": 0})
-        entry_paid = entry["paid"]
-        owed = 0
-        for member_id, pence in entry["shares"].items():
-            owed += pence
-            if member_id in entry_paid:
-                slot["paid"] += pence
-                paid += pence
-        slot["total"] += owed
+        owed = sum(entry["shares"].values())
+        categories[entry["category"]] = categories.get(entry["category"], 0) + owed
         total += owed
     rows = [
-        {"category": category, **counts}
-        for category, counts in sorted(
-            categories.items(), key=lambda item: (-item[1]["total"], item[0])
+        {"category": category, "total": amount}
+        for category, amount in sorted(
+            categories.items(), key=lambda item: (-item[1], item[0])
         )
     ]
     needs_review = sorted(
@@ -152,7 +141,6 @@ def household_pot(data: StoreData, year: int, month: int) -> dict[str, Any]:
         "month": month,
         "categories": rows,
         "total": total,
-        "paid": paid,
         "needs_review": needs_review,
     }
 
@@ -183,8 +171,6 @@ def my_summary(data: StoreData, member_id: str, today: date) -> dict[str, Any]:
             one_off_income += income["amount"]
     one_off_bills = 0
     for entry in entry_service.month_entries(data, today.year, today.month):
-        if entry["skipped"]:
-            continue
         bill = data["bills"].get(entry["bill_id"])
         if bill is not None and bill["one_off"]:
             one_off_bills += entry["shares"].get(member_id, 0)
@@ -226,16 +212,14 @@ def _month_range(today: date, count: int) -> list[tuple[int, int]]:
 def trends(data: StoreData, today: date, months: int = 12) -> dict[str, Any]:
     """Bill totals per category for the last ``months`` months.
 
-    Household-level (entries are visible to every member); skipped
-    entries are excluded. Months before a bill existed are simply zero.
+    Household-level (entries are visible to every member). Months before
+    a bill existed are simply zero.
     """
     rows: list[dict[str, Any]] = []
     for year, month in _month_range(today, months):
         by_category: dict[str, int] = {}
         total = 0
         for entry in entry_service.month_entries(data, year, month):
-            if entry["skipped"]:
-                continue
             owed = sum(entry["shares"].values())
             by_category[entry["category"]] = (
                 by_category.get(entry["category"], 0) + owed

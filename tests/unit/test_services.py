@@ -9,7 +9,7 @@ from datetime import date
 
 import pytest
 
-from custom_components.homepot.services import ConflictError, NotYoursError, PaidError
+from custom_components.homepot.services import ConflictError, NotYoursError
 from custom_components.homepot.services import bills as bill_service
 from custom_components.homepot.services import entries as entry_service
 from custom_components.homepot.services import goals as goal_service
@@ -190,7 +190,8 @@ def test_bill_update_bumps_revision_and_conflicts() -> None:
         bill_service.update_bill(data, bill["id"], {"amount": 1}, revision=1)
 
 
-def test_bill_delete_blocked_when_paid() -> None:
+def test_bill_delete_removes_bill_and_entries() -> None:
+    """Payment state is not tracked, so any bill can be deleted (§4)."""
     data = empty_data()
     add_member(data, "m1")
     bill = bill_service.create_bill(
@@ -205,12 +206,7 @@ def test_bill_delete_blocked_when_paid() -> None:
         equal_split(["m1"]),
     )
     entry_service.sync_all_entries(data, date(2027, 1, 15))
-    entry = next(e for e in data["entries"].values() if e["bill_id"] == bill["id"])
-    entry_service.set_share_paid(data, entry["id"], "m1", date(2027, 1, 10))
-    with pytest.raises(PaidError):
-        bill_service.delete_bill(data, bill["id"])
-    # Unpaid bill deletes cleanly and removes its entries.
-    entry["paid"].clear()
+    assert any(e["bill_id"] == bill["id"] for e in data["entries"].values())
     bill_service.delete_bill(data, bill["id"])
     assert bill["id"] not in data["bills"]
     assert all(e["bill_id"] != bill["id"] for e in data["entries"].values())
@@ -345,8 +341,8 @@ def test_sync_one_off_creates_single_entry() -> None:
 # --- entries: recompute ----------------------------------------------------
 
 
-def test_recompute_leaves_paid_and_past_entries() -> None:
-    """Edit after payment: paid and past entries never change (§4)."""
+def test_recompute_leaves_past_entries_alone() -> None:
+    """Editing a bill recalculates only the current month onwards (§4)."""
     data = empty_data()
     add_member(data, "m1")
     add_member(data, "m2")
@@ -364,7 +360,6 @@ def test_recompute_leaves_paid_and_past_entries() -> None:
     entry_service.sync_all_entries(data, date(2027, 3, 10))
     jan = next(e for e in data["entries"].values() if e["due_date"] == "2027-01-01")
     mar = next(e for e in data["entries"].values() if e["due_date"] == "2027-03-01")
-    entry_service.set_share_paid(data, jan["id"], "m1", date(2027, 1, 5))  # jan paid
     mar_before = dict(mar["shares"])
 
     bill_service.update_bill(data, bill["id"], {"amount": 200000}, bill["revision"])
@@ -523,7 +518,7 @@ def test_reconcile_creates_the_entry_after_an_anchor_edit_from_the_future() -> N
     assert len(entry_service.month_entries(data, 2027, 3)) == 1
 
 
-def test_reconcile_frequency_change_drops_stale_unpaid_entries() -> None:
+def test_reconcile_frequency_change_drops_stale_entries() -> None:
     data = empty_data()
     add_member(data, "m1")
     bill = bill_service.create_bill(
@@ -552,7 +547,7 @@ def test_reconcile_frequency_change_drops_stale_unpaid_entries() -> None:
     assert [e["due_date"] for e in data["entries"].values()] == ["2027-03-01"]
 
 
-def test_reconcile_keeps_paid_overridden_skipped_and_past() -> None:
+def test_reconcile_keeps_past_months() -> None:
     data = empty_data()
     add_member(data, "m1")
     bill = bill_service.create_bill(
@@ -567,20 +562,15 @@ def test_reconcile_keeps_paid_overridden_skipped_and_past() -> None:
         equal_split(["m1"]),
     )
     entry_service.sync_bill_entries(data, bill, date(2027, 3, 15))
-    by_due = {e["due_date"]: e for e in data["entries"].values()}
-    # Jan is history; Feb is paid; the current month's entry is skipped.
-    entry_service.set_share_paid(
-        data, by_due["2027-02-10"]["id"], "m1", date(2027, 2, 10)
-    )
-    entry_service.skip_entry(data, by_due["2027-03-10"]["id"])
 
+    # Jan and Feb are history; only the current month's entry moves.
     bill_service.update_bill(
         data, bill["id"], {"anchor_date": "2027-03-25"}, bill["revision"]
     )
     entry_service.reconcile_bill_entries(data, bill, date(2027, 3, 15))
 
     dues = sorted(e["due_date"] for e in data["entries"].values())
-    assert dues == ["2027-01-10", "2027-02-10", "2027-03-10", "2027-03-25"]
+    assert dues == ["2027-01-10", "2027-02-10", "2027-03-25"]
 
 
 def test_reconcile_keeps_overridden_entries() -> None:
@@ -779,34 +769,7 @@ def test_member_off_with_everyone_off_blocks_equal_splits() -> None:
     assert entry_service.sync_bill_entries(data, bill, date(2027, 4, 1)) == []
 
 
-# --- entries: pay / skip / month ------------------------------------------
-
-
-def test_set_share_paid_and_skip() -> None:
-    data = empty_data()
-    add_member(data, "m1")
-    add_member(data, "m2")
-    bill_service.create_bill(
-        data,
-        date(2027, 1, 1),
-        "Rent",
-        "housing",
-        100000,
-        False,
-        "monthly",
-        date(2027, 1, 1),
-        equal_split(["m1", "m2"]),
-    )
-    entry_service.sync_all_entries(data, date(2027, 1, 15))
-    entry = next(e for e in data["entries"].values())
-    entry_service.set_share_paid(data, entry["id"], "m1", date(2027, 1, 5))
-    assert entry["paid"] == {"m1": "2027-01-05"}
-    with pytest.raises(KeyError):
-        entry_service.set_share_paid(
-            data, entry["id"], "m3", date(2027, 1, 5)
-        )  # not a participant
-    entry_service.skip_entry(data, entry["id"])
-    assert entry["skipped"] is True
+# --- entries: month --------------------------------------------------------
 
 
 def test_month_entries_filters_by_month() -> None:

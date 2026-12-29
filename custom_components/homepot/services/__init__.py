@@ -13,10 +13,6 @@ class ConflictError(Exception):
     """A write carried a stale ``revision`` (plan §3 conflict)."""
 
 
-class PaidError(Exception):
-    """A bill with a paid share cannot be deleted, only ended (plan §4)."""
-
-
 class NotYoursError(Exception):
     """A record exists but belongs to a different member (plan §4).
 

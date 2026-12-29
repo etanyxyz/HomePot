@@ -949,3 +949,89 @@ investigating them turned up two plan §4 gaps as well.
 - Household data unchanged (etany + Partner, two bills, two entries,
   India Trip goal); the throwaway check user was erased; logs clean
   apart from the standing custom-integration warning.
+
+## Feedback round 2 — 2026-12-29 (release 1.1.0)
+
+The owner's second feedback round removed payment tracking, reshaped the
+Bills tab, added a Calendar tab and fixed the My money chart switch. The
+scope was confirmed up front with clarifying questions (nine answers:
+paid + skip removed, per-entry editing kept; the pot = this month's
+grand total; keep the jar fully filled; keep the Overview due list
+without paid badges; Calendar as a fifth main tab; bill names + amounts
+per day; keep the Bills month switcher and filters; drop the unpaid
+sensor; remove the stored paid/skip data and commands completely).
+
+### What changed
+
+- **No payment tracking**: removed the per-share paid ticks and paid
+  dates, "Skip this one", the `entries/set_share_paid` and
+  `entries/skip` commands, the `paid`/`skipped` entry fields and the
+  "Unpaid this month" sensor. Store minor 5 (`(1,1)`–`(1,4)` migrate)
+  strips the fields from stored entries; `overridden` stays (direct
+  edits of a single occurrence remain). `should_recompute` lost its
+  paid flag; `reconcile_bill_entries` keeps only overridden and past
+  entries; deleting a bill is never blocked; reminders go by due date
+  only and the reminder text no longer says "unpaid".
+- **The pot**: `household_pot` returns the month's grand total by
+  category (`{category, total}`, `total`) with no paid state; `hp-pot`
+  draws every category band full height and the card shows one big
+  total + "total bills this month"; the table view lists Category |
+  Total. The Overview due list keeps Overdue / Due soon badges and its
+  link now opens the Calendar.
+- **Bills tab**: the due list, its entry actions and status badges are
+  gone — the tab is the two charts (at a glance), the bill list (with
+  "Your share"), the month switcher, and the search/category/member
+  filters, which now filter the bill list only.
+- **Calendar tab**: a fifth main tab (`/homepot/calendar`) in the
+  bottom bar and rail. `calendar.ts` builds the Monday-first month grid
+  from the month's entries (`month/get`; the calendar keeps its own
+  month); each day cell lists bill names + household amounts, the
+  header has prev/next month and the month's grand total, and today is
+  marked (`aria-current="date"`). A weekday table header (Mon–Sun) and
+  one `<td>` per day keep it screen-reader friendly.
+- **My money**: the Budget's Monthly/Yearly switch scales the Sankey
+  (`.income` and flows ×12, caption "Where the yearly income goes");
+  the This month table's deductions were fixed to stay monthly (they
+  used the scaled helper before), and the table shows "Your shares due"
+  only (no Paid so far / Still to pay).
+- **Consistency**: settings' sensor description no longer mentions the
+  unpaid sensor; README features/privacy updated.
+
+### Decisions recorded this session
+
+- **Kept per-entry editing** (`entries/update` → `overridden`): it is
+  planning (a bill bigger this month), not payment tracking — the owner
+  chose "Paid + Skip" over removing all three.
+- **Calendar fetches its own month** via `month/get` rather than
+  hijacking the store's `month` (which drives the Bills charts and the
+  Overview due list); it refreshes on store events.
+- **Pot "total"** = sum of the month's entries' shares (= bill amounts).
+
+### Test results (this session)
+
+- Pytest: **237 passed** (reworked the paid/skip/paid-delete tests:
+  bill delete is unconditional, recompute skips overridden only,
+  reconcile keeps overridden and past months; new store v4→v5 migration
+  test; pot shape without paid; sensors list without unpaid; removed
+  commands answered `unknown_command`), domain branch coverage 100%,
+  ruff + mypy strict clean.
+- Vitest: **154 passed** across 18 files (new `calendar.test.ts` and
+  `calendar-screen.test.ts`; updated overview, bills, my-money,
+  chart-geometry and router tests; new bills "no due list" test;
+  my-money yearly-Sankey test). tsc/eslint/prettier clean; bundle
+  188,090 B (40,600 gzipped).
+- Real-browser check (temp HA user + member, cleaned up): **19/19** —
+  pot grand total, no paid wording/badges, bills has no due list and
+  keeps both charts, Calendar tab with Monday-first grid, bills and
+  amounts, month total, next/prev month, My money no paid rows and the
+  yearly caption, zero console errors. Detail in `docs/TESTING.md`.
+- Sandbox store migrated (1,4)→(1,5) in place; entries lost paid/skipped;
+  owner's household intact (etany, Partner, four bills).
+
+### Sandbox state after this session
+
+- Build deployed; Marketplace update to `v1.1.0` verified after the tag
+  (record `v1.1.0`; detail in `docs/TESTING.md`).
+- Household data intact (etany + Partner; Rent, Electricity + Gas,
+  Council Tax, Internet; entries for 31 Dec); temporary check user
+  erased; logs clean apart from the standing custom-integration warning.

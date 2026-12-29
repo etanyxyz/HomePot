@@ -34,6 +34,10 @@ describe("parseRoute", () => {
     expect(parseRoute("/homepot/money")).toEqual({ screen: "money", billId: null });
     expect(parseRoute("/homepot/settings")).toEqual({ screen: "settings", billId: null });
     expect(parseRoute("/homepot/goals")).toEqual({ screen: "goals", billId: null });
+    expect(parseRoute("/homepot/calendar")).toEqual({
+      screen: "calendar",
+      billId: null,
+    });
   });
 
   it("ignores query strings and unknown paths", () => {
@@ -53,6 +57,7 @@ describe("buildPath", () => {
     expect(buildPath("money")).toBe("/homepot/money");
     expect(buildPath("settings")).toBe("/homepot/settings");
     expect(buildPath("goals")).toBe("/homepot/goals");
+    expect(buildPath("calendar")).toBe("/homepot/calendar");
   });
 
   it("round-trips through parseRoute", () => {
@@ -64,6 +69,7 @@ describe("buildPath", () => {
       ["money", null],
       ["settings", null],
       ["goals", null],
+      ["calendar", null],
     ] as const) {
       const parsed = parseRoute(buildPath(screen, billId));
       expect(parsed.screen).toBe(screen);

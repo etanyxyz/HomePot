@@ -125,8 +125,8 @@ export class HomePotStore {
    * listings.
    *
    * The three dashboard summaries refetch on *every* refresh: the pot
-   * must stay current wherever a paid tick lands (plan §9 journey #5),
-   * and they are cheap read-only aggregates.
+   * and left-over figures must stay current after any change (plan §9
+   * journey #5), and they are cheap read-only aggregates.
    *
    * Membership errors (``not_member`` / ``forbidden``) degrade to the
    * empty view: a turned-off member — or an admin who is not a member
@@ -263,6 +263,10 @@ export class HomePotStore {
       case "bills":
       case "bill-edit":
         return this.refresh("bills");
+      case "calendar":
+        // The calendar fetches its own month; a full refresh keeps the
+        // store's summaries (and its own entries) current too.
+        return this.refresh("all");
       case "money":
         return this.refresh("incomes");
       case "goals":

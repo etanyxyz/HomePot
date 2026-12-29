@@ -191,6 +191,52 @@ async def test_minor_v3_store_migrates_to_current(
     assert envelope["data"]["reminders_sent"] == {}
 
 
+async def test_minor_v4_store_drops_entry_payment_fields(
+    hass: HomeAssistant, hass_storage: dict[str, Any]
+) -> None:
+    """A (1,4) store — before feedback round 2 — loses the paid/skipped
+    entry fields; everything else is kept, overridden included."""
+    stored: dict[str, Any] = {
+        "members": {"m1": {"id": "m1", "active": True}},
+        "incomes": {},
+        "bills": {"b1": {"id": "b1", "name": "Rent"}},
+        "entries": {
+            "e1": {
+                "id": "e1",
+                "bill_id": "b1",
+                "due_date": "2027-03-01",
+                "name": "Rent",
+                "category": "housing",
+                "amount": 10000,
+                "shares": {"m1": 10000},
+                "paid": {"m1": "2027-03-02"},
+                "skipped": True,
+                "overridden": True,
+            }
+        },
+        "goals": {},
+        "contributions": {},
+        "reminders_sent": {"e1:m1": "2027-03-01T09:00:00"},
+        "settings": {"publish_sensors": False},
+    }
+    hass_storage[STORE_KEY] = _envelope(stored, minor=4)
+
+    runtime = await async_setup_data(hass)
+
+    entry = runtime.data["entries"]["e1"]
+    assert "paid" not in entry
+    assert "skipped" not in entry
+    assert entry["overridden"] is True
+    assert entry["shares"] == {"m1": 10000}
+    assert runtime.data["bills"]["b1"]["name"] == "Rent"
+    assert runtime.data["reminders_sent"] == {"e1:m1": "2027-03-01T09:00:00"}
+    # Persisted, not just in memory.
+    envelope = hass_storage[STORE_KEY]
+    assert envelope["minor_version"] == STORE_MINOR_VERSION
+    assert "paid" not in envelope["data"]["entries"]["e1"]
+    assert "skipped" not in envelope["data"]["entries"]["e1"]
+
+
 async def test_unmigratable_version_raises_files_issue_and_keeps_data(
     hass: HomeAssistant, hass_storage: dict[str, Any]
 ) -> None:

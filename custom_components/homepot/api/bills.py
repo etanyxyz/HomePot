@@ -1,9 +1,9 @@
 """Bill commands; visible to and managed by every active member (plan §3).
 
-Bills, their splits, paid ticks and joint goals are visible to all active
+Bills, their splits and joint goals are visible to all active
 members (plan §1 rule 2). A bill's split is validated before anything is
 mutated, so a rejected split never leaves a partial store. Creating a bill
-syncs its entries; editing one recalculates its unpaid entries.
+syncs its entries; editing one recalculates its entries.
 """
 
 from __future__ import annotations
@@ -197,10 +197,10 @@ async def bills_create(
 async def bills_update(
     hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> dict[str, Any]:
-    """Edit a bill, then resync and recalculate its unpaid entries.
+    """Edit a bill, then resync and recalculate its entries.
 
     A schedule change (anchor, frequency, one-off, end date) moves the
-    current month's unpaid entries with it — plan §4: entries are
+    current month's entries with it — plan §4: entries are
     created "after any bill change", not only at midnight.
     """
     runtime = require_runtime(hass)
@@ -227,8 +227,8 @@ async def bills_end(
 ) -> dict[str, Any]:
     """End a bill on a date; its history is kept (plan §4).
 
-    Unpaid current-month entries after the end date disappear with the
-    schedule; paid, overridden and skipped ones stay as history.
+    Current-month entries after the end date disappear with the
+    schedule; overridden ones stay as history.
     """
     runtime = require_runtime(hass)
     require_active_member(hass, connection)
@@ -247,7 +247,7 @@ async def bills_end(
 async def bills_delete(
     hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> dict[str, Any]:
-    """Delete a bill only when no share was ever paid (plan §4)."""
+    """Delete a bill and its entries (plan §4)."""
     runtime = require_runtime(hass)
     require_active_member(hass, connection)
     async with runtime.lock:

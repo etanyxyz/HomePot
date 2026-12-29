@@ -31,20 +31,27 @@ All screenshots use made-up test data from a sandbox instance.
   income splits recalculate among the rest.
 - **Bills** — recurring (weekly to annual) or one-off, split equally, by
   income share, by percent or by fixed amount. Entries are generated per
-  month; paying a share, skipping or overriding a month is one tap.
+  month; the Bills tab shows two month charts (by category and share per
+  member) and the list of every bill with your own share, and a single
+  month's occurrence can be edited directly. Payment state is not tracked.
+- **Calendar** — a month grid showing which days bills come out: each day
+  lists the bills due with their household amounts, with previous/next
+  month and the month's total.
 - **Incomes** — each member's own recurring or one-off incomes, used only
   for proportional splits and the private "left over" figures.
 - **Goals** — joint goals with progress rings and monthly suggestions, or
   personal goals nobody else can see. Contributions, withdrawals, archive.
-- **Charts** — a pot jar, category donut, twelve-month trends and an income
-  Sankey, each with a table alternative; light and dark themes.
+- **Charts** — a pot jar showing this month's grand total of bills, a
+  category donut, twelve-month trends and an income Sankey that follows the
+  Budget's Monthly/Yearly switch, each with a table alternative; light and
+  dark themes.
 - **Reminders** — each member picks a notify entity and a time; HomePot
   sends one notification per sweep naming the bills due within their window,
   never amounts belonging to anyone else, once per bill.
 - **Sensors** — opt-in household sensors (monthly and yearly bills totals,
-  unpaid this month, next bill due, one progress sensor per joint goal).
-  Off by default; turning it on warns that every Home Assistant user can
-  see them. No personal data is ever published.
+  next bill due, one progress sensor per joint goal). Off by default;
+  turning it on warns that every Home Assistant user can see them. No
+  personal data is ever published.
 
 ## Install
 
@@ -71,7 +78,8 @@ Requires Home Assistant 2026.12 or newer.
 2. Each member sets their display name, colour, income-sharing consent and
    reminder target (**Settings → Your profile**).
 3. Add bills (with their split), incomes and goals. The Overview then shows
-   the pot, what is due and what still needs review.
+   the pot (this month's grand total), what is due and what still needs
+   review; the Calendar shows which days bills come out.
 4. Optionally, an admin turns on **Settings → Sensors** to publish the
    household figures to Home Assistant.
 
@@ -80,8 +88,8 @@ Requires Home Assistant 2026.12 or newer.
 HomePot draws a hard line between household and private data:
 
 - **Household-level** (every member sees it): bill names, categories,
-  amounts and splits, entry due dates and paid states, joint goals and
-  their contributions, the pot and the trends.
+  amounts and splits, entry due dates, joint goals and their contributions,
+  the pot and the trends.
 - **Private** (only the owner sees it): incomes, personal goals, and the
   "left over" figures. Another member's personal goal is invisible — not
   "forbidden", simply absent, so probing cannot tell the difference.

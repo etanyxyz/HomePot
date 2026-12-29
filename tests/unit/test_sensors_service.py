@@ -73,8 +73,6 @@ def add_entry(
     due: date,
     *,
     shares: dict[str, int] | None = None,
-    paid: dict[str, str] | None = None,
-    skipped: bool = False,
 ) -> EntryRecord:
     entry: EntryRecord = {
         "id": entry_id,
@@ -86,8 +84,6 @@ def add_entry(
             (shares if shares is not None else {"m1": 5000, "m2": 5000}).values()
         ),
         "shares": shares if shares is not None else {"m1": 5000, "m2": 5000},
-        "paid": paid if paid is not None else {},
-        "skipped": skipped,
         "overridden": False,
     }
     data["entries"][entry_id] = entry
@@ -188,52 +184,19 @@ def test_yearly_total_uses_exact_annuals() -> None:
     assert sensor_service.yearly_bills_total(data, TODAY) == 1200000 + 12000
 
 
-# --- unpaid this month ---------------------------------------------------------
-
-
-def test_unpaid_this_month_is_owed_minus_paid() -> None:
-    data = empty_data()
-    add_entry(data, "e1", date(2027, 3, 10), shares={"m1": 5000, "m2": 5000})
-    add_entry(
-        data,
-        "e2",
-        date(2027, 3, 20),
-        shares={"m1": 3000, "m2": 3000},
-        paid={"m1": "2027-03-18"},
-    )
-    # owed 16000, m1 paid their 3000 share of e2 -> unpaid 13000
-    assert sensor_service.unpaid_this_month(data, TODAY) == 13000
-
-
-def test_unpaid_this_month_excludes_skipped_and_other_months() -> None:
-    data = empty_data()
-    add_entry(data, "march", date(2027, 3, 10), shares={"m1": 5000})
-    add_entry(data, "april", date(2027, 4, 10), shares={"m1": 9000})
-    add_entry(data, "february", date(2027, 2, 10), shares={"m1": 9000})
-    add_entry(data, "skipped", date(2027, 3, 15), shares={"m1": 7000}, skipped=True)
-    assert sensor_service.unpaid_this_month(data, TODAY) == 5000
-
-
 # --- next bill due -------------------------------------------------------------
 
 
-def test_next_bill_due_is_soonest_unpaid() -> None:
+def test_next_bill_due_is_soonest() -> None:
     data = empty_data()
     add_entry(data, "later", date(2027, 3, 20), shares={"m1": 1000})
     add_entry(data, "sooner", date(2027, 3, 18), shares={"m1": 2000})
     assert sensor_service.next_bill_due(data, TODAY) == ("2027-03-18", "Bill sooner")
 
 
-def test_next_bill_due_skips_paid_and_past() -> None:
+def test_next_bill_due_skips_past() -> None:
     data = empty_data()
     add_entry(data, "past", date(2027, 3, 1), shares={"m1": 1000})
-    add_entry(
-        data,
-        "paid",
-        date(2027, 3, 16),
-        shares={"m1": 1000},
-        paid={"m1": "2027-03-15"},
-    )
     add_entry(data, "upcoming", date(2027, 3, 25), shares={"m1": 1000})
     assert sensor_service.next_bill_due(data, TODAY) == ("2027-03-25", "Bill upcoming")
 

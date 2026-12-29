@@ -24,6 +24,7 @@ import { HomePotStore } from "./store";
 // Side-effect imports register the screen elements.
 import "./screens/bills";
 import "./screens/bill-edit";
+import "./screens/calendar";
 import "./screens/goals";
 import "./screens/my-money";
 import "./screens/overview";
@@ -34,16 +35,18 @@ const TITLES: Record<Screen, string> = {
   overview: "HomePot",
   bills: "Bills",
   "bill-edit": "Bill",
+  calendar: "Calendar",
   money: "My money",
   settings: "Settings",
   goals: "Goals",
   "not-found": "HomePot",
 };
 
-/** Bottom-bar screens on narrow layouts (plan §5: four screens). */
+/** Bottom-bar screens on narrow layouts (plan §5 + the Calendar tab). */
 const BOTTOM_SCREENS: { screen: Screen; label: string; icon: string }[] = [
   { screen: "overview", label: "Overview", icon: "⌂" },
   { screen: "bills", label: "Bills", icon: "▤" },
+  { screen: "calendar", label: "Calendar", icon: "▦" },
   { screen: "goals", label: "Goals", icon: "◎" },
   { screen: "money", label: "My money", icon: "£" },
 ];
@@ -420,6 +423,8 @@ export class HomePotPanel extends LitElement {
         return html`<screen-bills .ctx=${ctx}></screen-bills>`;
       case "bill-edit":
         return html`<screen-bill-edit .ctx=${ctx} .billId=${route.billId}></screen-bill-edit>`;
+      case "calendar":
+        return html`<screen-calendar .ctx=${ctx}></screen-calendar>`;
       case "money":
         return html`<screen-my-money .ctx=${ctx}></screen-my-money>`;
       case "settings":

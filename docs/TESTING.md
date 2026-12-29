@@ -741,3 +741,60 @@ logs."* — **22/22 checks, JOURNEY PASSED**
   installed_commit: "eb3bf3d"`, the on-disk manifest reads `1.0.1`,
   the served bundle carries the new UI, the panel answers 200, the
   logs stay clean and the household data is intact.
+
+---
+
+## Feedback round 2 — 2026-12-29
+
+### Automated (sandbox venv, HA 2026.12.2 test harness)
+
+- `pytest tests/unit tests/integration -q` → **237 passed**:
+  - domain: `should_recompute(due, current, overridden)` (no paid arm).
+  - services: bill delete unconditional; recompute leaves past and
+    overridden entries; reconcile drops stale non-overridden current-
+    month entries and keeps overridden/past; member on/off unchanged.
+  - summaries: pot = the month's grand total by category, no paid key;
+    skipped tests removed.
+  - sensors: `unpaid_this_month` gone; `next_bill_due` ignores paid/skip.
+  - reminders: selection by target/time/window only.
+  - API: `month/get` entries carry no paid/skipped; the removed
+    commands (`entries/set_share_paid`, `entries/skip`) answer
+    `unknown_command`; `bills/delete` succeeds with entries present;
+    `summary/household` has no `paid` key.
+  - store: `(1,4)` → `(1,5)` strips entry `paid`/`skipped`, keeps
+    `overridden` and the rest, and persists it.
+- Domain branch coverage **100%**; ruff + mypy strict clean.
+
+### Frontend (VM node:26-alpine container)
+
+- Vitest: **154 passed** across 18 files — new `calendar.test.ts`
+  (Monday-first grid, padding, grouping/sorting, leap February, month
+  total), `calendar-screen.test.ts` (day bills + amounts + month total,
+  next/prev month fetch, non-member guard); updated `chart-geometry`
+  (pot geometry without a paid band), `overview-screen` (grand-total
+  pot, no paid wording/badges), `bills-screen` (no due list; charts and
+  bills remain), `my-money-screen` (no paid rows; yearly Sankey scaling;
+  This month stays monthly), `router` (calendar path).
+- tsc, ESLint, Prettier clean. Build: **188,090 B** (40,600 gzipped).
+
+### Real-browser check (Chromium against the sandbox)
+
+- Temporary HA user + member created and erased afterwards; **19/19**:
+  - overview pot = one grand total (£1,335.00) with no paid wording or
+    badges, and a Calendar link;
+  - Bills has no "— due" section or skip buttons, keeps both charts,
+    the bill list and the month switcher;
+  - Calendar is a main nav tab, shows Rent £995.00 on its day with the
+    month total, Monday-first headers, and moves next/prev month;
+  - My money has no Paid so far / Still to pay rows, and the Yearly
+    toggle switches the chart caption;
+  - zero console or page errors.
+- Household data verified unchanged afterwards.
+
+### Sandbox data after deploy
+
+- Store migrated `(1,4)` → `(1,5)`; entries now carry only
+  id/bill_id/due_date/name/category/amount/shares/overridden.
+- Pot: Rent £995.00 + Tax £190.00 + Utility £150.00 = £1,335.00 total;
+  `summary/me` unchanged (£715.00 recurring share, £400.00 goals,
+  £885.00 left over).

@@ -3,7 +3,8 @@
 Three read-only figures feeding the Overview and My money screens:
 
 - ``summary/household`` — the pot: this month's category totals with
-  paid/unpaid, plus the bills flagged "Needs review". Household-level;
+  and their grand total, plus the bills flagged "Needs review".
+  Household-level;
   entries are visible to every active member, and the pot carries no
   private data (plan §5).
 - ``summary/me`` — the caller's own left-over figures (plan §4). Own

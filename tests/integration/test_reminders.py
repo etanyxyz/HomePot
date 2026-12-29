@@ -32,7 +32,7 @@ async def set_up_member(
     remind_time: str = "00:00",
     remind_days: int = 3,
 ) -> str:
-    """Give a member reminder settings and one unpaid entry due soon."""
+    """Give a member reminder settings and one entry due soon."""
     resp = await ws_call(
         getattr(household, member),
         {
@@ -53,8 +53,6 @@ async def set_up_member(
         "category": "housing",
         "amount": 10000,
         "shares": {member_id: 10000},
-        "paid": {},
-        "skipped": False,
         "overridden": False,
     }
     return member_id

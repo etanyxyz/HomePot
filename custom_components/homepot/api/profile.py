@@ -82,7 +82,7 @@ async def profile_update(
     _validate(updates)
     member_service.update_profile(runtime.data, member["id"], updates)
     if "share_income_for_splits" in updates:
-        # Plan §4: consent changes recalculate the unpaid income-method
+        # Plan §4: consent changes recalculate the income-method
         # entries from the current month onwards.
         entry_service.recompute_income_entries(runtime.data, today(hass))
     await store.async_save_data(runtime)

@@ -1,7 +1,7 @@
 /**
- * The Bills screen's at-a-glance charts (plan §5, phase 7): the
- * category donut and the member-share bars computed from the viewed
- * month's entries, with skipped entries excluded.
+ * The Bills screen (feedback round 2): the month's at-a-glance charts
+ * (category donut + member-share bars from the viewed month's entries)
+ * and the bill list with each member's own share — no due list.
  */
 
 import { describe, expect, it, vi } from "vitest";
@@ -42,8 +42,6 @@ function entry(overrides: Partial<Entry> = {}): Entry {
     category: "housing",
     amount: 120_000,
     shares: { a: 60_000, b: 60_000 },
-    paid: {},
-    skipped: false,
     overridden: false,
     ...overrides,
   };
@@ -154,14 +152,6 @@ describe("bills at a glance", () => {
     expect(text(el)).toContain("March 2027 at a glance");
   });
 
-  it("excludes skipped entries", async () => {
-    const el = await screen((s) => {
-      s.state.entries = [entry({ skipped: true })];
-    });
-    expect(el.shadowRoot!.querySelector("hp-donut")).toBeNull();
-    expect(text(el)).not.toContain("at a glance");
-  });
-
   it("keeps erased members' shares visible as Former member", async () => {
     const el = await screen((s) => {
       s.state.entries = [entry({ shares: { a: 60_000, gone: 60_000 } })];
@@ -187,6 +177,19 @@ describe("bills at a glance", () => {
     const content = text(el);
     expect(content).toContain("£995.00"); // the bill total
     expect(content).toContain("Your share £545.00"); // Alex's own share
+  });
+
+  it("shows no due list — only the charts and the bill list", async () => {
+    const el = await screen((s) => {
+      s.state.entries = [entry()];
+      s.state.bills = [bill()];
+    });
+    const content = text(el);
+    expect(el.shadowRoot!.querySelector(".glance")).not.toBeNull();
+    expect(content).toContain("Rent"); // the bill definition is listed
+    expect(content).not.toContain("— due");
+    expect(content).not.toContain("Skip this one");
+    expect(content).not.toContain("Paid");
   });
 
   it("omits the share line when the member is not in the bill's split", async () => {

@@ -62,8 +62,6 @@ def add_entry(
     due: date,
     *,
     amount: int = 10000,
-    paid: bool = False,
-    skipped: bool = False,
 ) -> EntryRecord:
     entry: EntryRecord = {
         "id": entry_id,
@@ -73,8 +71,6 @@ def add_entry(
         "category": "housing",
         "amount": amount,
         "shares": {member_id: amount},
-        "paid": {member_id: due.isoformat()} if paid else {},
-        "skipped": skipped,
         "overridden": False,
     }
     data["entries"][entry_id] = entry
@@ -92,7 +88,7 @@ def due_ids(data: StoreData) -> list[tuple[str, list[str]]]:
 # --- selection -----------------------------------------------------------------
 
 
-def test_due_when_target_set_time_passed_and_unpaid_in_window() -> None:
+def test_due_when_target_set_time_passed_and_in_window() -> None:
     data = empty_data()
     add_member(data, "alex")
     add_entry(data, "e1", "alex", date(2027, 3, 16))
@@ -126,15 +122,6 @@ def test_entry_outside_window_is_skipped() -> None:
     add_entry(data, "e1", "alex", date(2027, 3, 16))  # within 3 days
     add_entry(data, "e2", "alex", date(2027, 3, 30))  # outside
     assert due_ids(data) == [("alex", ["e1"])]
-
-
-def test_paid_and_skipped_entries_are_not_chased() -> None:
-    data = empty_data()
-    add_member(data, "alex")
-    add_entry(data, "paid", "alex", date(2027, 3, 16), paid=True)
-    add_entry(data, "skipped", "alex", date(2027, 3, 16), skipped=True)
-    add_entry(data, "due", "alex", date(2027, 3, 16))
-    assert due_ids(data) == [("alex", ["due"])]
 
 
 def test_already_reminded_entry_is_not_repeated() -> None:

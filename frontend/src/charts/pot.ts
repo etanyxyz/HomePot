@@ -1,7 +1,8 @@
 /**
  * The pot (plan §5): a drawn jar on the Overview, filled in coloured
- * layers by bill category, with what is still unpaid shown as an
- * outline. Household-level — no private data (plan §5).
+ * layers by bill category — the month's grand total of bills, with no
+ * paid split (feedback round 2). Household-level — no private data
+ * (plan §5).
  *
  * Hand-rolled SVG in a fixed viewBox: it scales with the element
  * (phase 7 deviation recorded in PROGRESS.md — a ResizeObserver would
@@ -47,13 +48,10 @@ export class HpPot extends LitElement {
   @property({ type: Number })
   total = 0;
 
-  @property({ type: Number })
-  paid = 0;
-
   override render(): TemplateResult {
     const visible = this.categories.filter((c) => c.total > 0);
     const layers = potLayerGeometry(
-      visible.map((c) => ({ total: c.total, paid: c.paid })),
+      visible.map((c) => ({ total: c.total })),
       INTERIOR,
     );
     // Zip layers with their categories; the geometry keeps the order
@@ -67,8 +65,8 @@ export class HpPot extends LitElement {
     });
     const label =
       this.total > 0
-        ? `The pot: ${formatMoney(this.paid)} paid of ${formatMoney(this.total)} due this month.`
-        : "The pot: nothing due this month.";
+        ? `The pot: ${formatMoney(this.total)} in bills this month.`
+        : "The pot: no bills this month.";
     return html`
       <svg viewBox="0 0 200 260" role="img" aria-label=${label}>
         <title>${label}</title>
@@ -79,24 +77,11 @@ export class HpPot extends LitElement {
           // as invisible unknown elements.
           (row) => svg`
             <g>
-              <title>
-                ${row.category}: ${formatMoney(row.layer.paid)} paid of
-                ${formatMoney(row.layer.total)}
-              </title>
+              <title>${row.category}: ${formatMoney(row.layer.total)}</title>
               <rect
                 x=${INTERIOR.x}
                 y=${row.layer.y}
                 width=${INTERIOR.width}
-                height=${row.layer.height}
-                fill="none"
-                stroke=${categoryColor(row.category)}
-                stroke-width="1.5"
-                stroke-dasharray="4 3"
-              ></rect>
-              <rect
-                x=${INTERIOR.x}
-                y=${row.layer.y}
-                width=${row.layer.paidWidth}
                 height=${row.layer.height}
                 fill=${categoryColor(row.category)}
                 opacity="0.85"

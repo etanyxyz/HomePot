@@ -96,9 +96,7 @@ export interface Entry {
   amount: number;
   /** member id → pence */
   shares: Record<string, number>;
-  /** member id → ISO date paid */
-  paid: Record<string, string>;
-  skipped: boolean;
+  /** Direct edit: recalculations leave it alone (plan §4). */
   overridden: boolean;
 }
 
@@ -150,7 +148,6 @@ export interface Contribution {
 export interface PotCategory {
   category: string;
   total: number;
-  paid: number;
 }
 
 /** A bill flagged "Needs review" (plan §4: income-split fallback). */
@@ -159,13 +156,13 @@ export interface ReviewBill {
   name: string;
 }
 
-/** The Overview pot for one month (summary/household). */
+/** The Overview pot for one month (summary/household): the month's
+ * grand total of bills, by category. */
 export interface HouseholdPot {
   year: number;
   month: number;
   categories: PotCategory[];
   total: number;
-  paid: number;
   needs_review: ReviewBill[];
 }
 

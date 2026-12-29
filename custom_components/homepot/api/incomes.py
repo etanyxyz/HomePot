@@ -2,7 +2,7 @@
 
 Income is private to its owner (plan §1 rule 1). Changing an amount is
 stored as an end date on the old record plus a new record, and any income
-change recalculates unpaid income-method bill entries from the current
+change recalculates income-method bill entries from the current
 month (plan §3/§4).
 """
 
@@ -34,7 +34,7 @@ from .session import EVENT_CHANGED
 
 
 def _recompute_income(runtime: store.HomePotRuntime, now: date) -> None:
-    """Recalculate unpaid income-method entries after an income change."""
+    """Recalculate income-method entries after an income change."""
     entry_service.recompute_income_entries(runtime.data, now)
 
 

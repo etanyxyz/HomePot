@@ -1,11 +1,11 @@
 /**
- * The Bills screen (plan §5): list with search, category and member
- * filters; month switcher; paid ticks; add and edit.
+ * The Bills screen (plan §5, feedback round 2): the month's two charts
+ * (by category and share per member), the list of every bill with the
+ * member's own share, a month switcher and search/category/member
+ * filters for the list.
  *
- * Two sections share the filters: the selected month's entries (with
- * per-share paid ticks and skip) and the bill definitions behind them.
- * Paid ticks are one-way — the API marks a share paid and never
- * unmarks it (plan §3), so a paid chip shows its date and is inert.
+ * The month's due occurrences live in the Calendar tab now; payment
+ * state is not tracked.
  */
 
 import { LitElement, css, html, type TemplateResult } from "lit";
@@ -16,10 +16,9 @@ import type { MemberBarRow } from "../charts/charts";
 // Side-effect import registers the chart elements.
 import "../charts/charts";
 import type { ScreenContext } from "../context";
-import { todayIso, daysFromNowIso } from "../dates";
 import { syncSelect } from "../forms";
 import { formatMoney } from "../money";
-import type { Bill, Entry } from "../types";
+import type { Bill } from "../types";
 
 const MONTH_NAMES = [
   "January",
@@ -129,69 +128,12 @@ export class ScreenBills extends LitElement {
       margin-top: 4px;
       font-variant-numeric: tabular-nums;
     }
-    .chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 8px;
-    }
-    .chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      min-height: 36px;
-      padding: 0 10px;
-      border-radius: 999px;
-      border: 1px solid var(--divider-color);
-      background: transparent;
-      color: var(--primary-text-color);
-      font: inherit;
-      font-size: 0.8125rem;
-      cursor: pointer;
-    }
-    .chip[aria-pressed="true"] {
-      cursor: default;
-      border-color: var(--success-color, #2a9d8f);
-      color: var(--success-color, #2a9d8f);
-    }
-    .chip .dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      flex: none;
-    }
-    .chip:focus-visible {
-      outline: 2px solid var(--primary-color, #1f6f8b);
-      outline-offset: 1px;
-    }
-    .actions {
-      display: flex;
-      gap: 8px;
-      margin-top: 8px;
-    }
-    .actions button {
-      min-height: 44px;
-      padding: 0 12px;
-      font: inherit;
-      font-size: 0.875rem;
-      color: var(--primary-text-color);
-      background: transparent;
-      border: 1px solid var(--divider-color);
-      border-radius: 8px;
-      cursor: pointer;
-    }
     .badge {
       display: inline-block;
       font-size: 0.75rem;
       padding: 2px 8px;
       border-radius: 999px;
       border: 1px solid currentColor;
-    }
-    .badge.overdue {
-      color: var(--error-color, #b4436c);
-    }
-    .badge.soon {
-      color: var(--warning-color, #e9a23b);
     }
     .badge.review {
       color: var(--primary-color, #1f6f8b);
@@ -399,103 +341,6 @@ export class ScreenBills extends LitElement {
     void this.ctx?.store.setMonth(nextYear, nextMonth);
   }
 
-  private async markPaid(entry: Entry, memberId: string): Promise<void> {
-    if (this.ctx === null || entry.paid[memberId] !== undefined) {
-      return;
-    }
-    try {
-      await this.ctx.store.api.setSharePaid(entry.id, memberId);
-      await this.ctx.store.refresh("entries");
-    } catch (err) {
-      this.ctx.store.setError(err instanceof Error ? err.message : "Failed to mark paid.");
-    }
-  }
-
-  private async skip(entry: Entry): Promise<void> {
-    if (this.ctx === null) {
-      return;
-    }
-    try {
-      await this.ctx.store.api.skipEntry(entry.id);
-      await this.ctx.store.refresh("entries");
-    } catch (err) {
-      this.ctx.store.setError(err instanceof Error ? err.message : "Failed to skip.");
-    }
-  }
-
-  private entryStatus(entry: Entry): TemplateResult | null {
-    if (entry.skipped) {
-      return html`<span class="badge">Skipped</span>`;
-    }
-    const allPaid = Object.keys(entry.shares).every((id) => entry.paid[id] !== undefined);
-    if (allPaid) {
-      return html`<span class="badge" style="color:var(--success-color,#2a9d8f)">Paid</span>`;
-    }
-    const today = todayIso();
-    if (entry.due_date < today) {
-      return html`<span class="badge overdue">Overdue</span>`;
-    }
-    if (entry.due_date <= daysFromNowIso(3)) {
-      return html`<span class="badge soon">Due soon</span>`;
-    }
-    return null;
-  }
-
-  private renderEntry(entry: Entry): TemplateResult {
-    const ctx = this.ctx;
-    if (ctx === null) {
-      return html`<li></li>`;
-    }
-    const store = ctx.store;
-    return html`
-      <li class="card">
-        <div class="row">
-          <span class="name">
-            <a
-              href=${`/homepot/bills/${entry.bill_id}`}
-              @click=${(event: MouseEvent) => {
-                event.preventDefault();
-                ctx.navigate(`/homepot/bills/${entry.bill_id}`);
-              }}
-              >${entry.name}</a
-            >
-          </span>
-          <span class="amount">${formatMoney(entry.amount)}</span>
-          ${this.entryStatus(entry)}
-        </div>
-        <div class="meta">Due ${entry.due_date}${entry.overridden ? " · edited" : ""}</div>
-        <div class="chips">
-          ${Object.entries(entry.shares).map(([memberId, pence]) => {
-            const paidOn = entry.paid[memberId];
-            const paid = paidOn !== undefined;
-            return html`
-              <button
-                class="chip"
-                aria-pressed=${paid ? "true" : "false"}
-                aria-label=${`${store.memberName(memberId)} ${paid ? `paid ${paidOn}` : `owes ${formatMoney(pence)}`}`}
-                @click=${() => void this.markPaid(entry, memberId)}
-              >
-                <span
-                  class="dot"
-                  style="background:${store.memberColour(memberId)}"
-                  aria-hidden="true"
-                ></span>
-                ${store.memberName(memberId)} ${formatMoney(pence)} ${paid ? `✓ ${paidOn}` : ""}
-              </button>
-            `;
-          })}
-        </div>
-        ${
-          entry.skipped
-            ? ""
-            : html`<div class="actions">
-                <button @click=${() => void this.skip(entry)}>Skip this one</button>
-              </div>`
-        }
-      </li>
-    `;
-  }
-
   private renderBill(bill: Bill): TemplateResult {
     const ctx = this.ctx;
     if (ctx === null) {
@@ -548,9 +393,6 @@ export class ScreenBills extends LitElement {
     const byCategory = new Map<string, number>();
     const byMember = new Map<string, number>();
     for (const entry of entries) {
-      if (entry.skipped) {
-        continue;
-      }
       let total = 0;
       for (const [memberId, pence] of Object.entries(entry.shares)) {
         total += pence;
@@ -665,9 +507,6 @@ export class ScreenBills extends LitElement {
     const categories = [
       ...new Set(state.bills.map((b) => b.category).filter((c) => c !== "")),
     ].sort();
-    const entries = state.entries.filter((entry) =>
-      this.matchesFilters(entry.name, entry.category, Object.keys(entry.shares)),
-    );
     const bills = state.bills.filter((bill) =>
       this.matchesFilters(bill.name, bill.category, bill.split.participants),
     );
@@ -726,37 +565,16 @@ export class ScreenBills extends LitElement {
       ${
         state.loading
           ? html`<p role="status">Loading…</p>`
-          : html`<h2>${MONTH_NAMES[month - 1]} ${year} — due</h2>
-              ${
-                entries.length === 0
-                  ? html`<div class="empty">
-                      <p>
-                        Nothing due this
-                        month${this.search !== "" || this.categoryFilter !== "" || this.memberFilter !== "" ? " matching your filters" : ""}.
-                      </p>
-                      ${
-                        this.search === "" && this.categoryFilter === "" && this.memberFilter === ""
-                          ? html`<p>
-                              <button
-                                class="add-wide"
-                                @click=${() => ctx.navigate("/homepot/bills/new")}
-                              >
-                                Add your first bill
-                              </button>
-                            </p>`
-                          : ""
-                      }
-                    </div>`
-                  : html`<ul>
-                      ${entries.map((entry) => this.renderEntry(entry))}
-                    </ul>`
-              }
-              ${this.atGlance(year, month)}
+          : html`${this.atGlance(year, month)}
 
               <h2>Bills</h2>
               ${
                 bills.length === 0
-                  ? html`<div class="empty"><p>No bills yet.</p></div>`
+                  ? html`<div class="empty">
+                      <p>
+                        ${state.bills.length === 0 ? "No bills yet." : "No bills match your filters."}
+                      </p>
+                    </div>`
                   : html`<ul>
                       ${bills.map((bill) => this.renderBill(bill))}
                     </ul>`

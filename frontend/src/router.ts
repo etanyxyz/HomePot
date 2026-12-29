@@ -11,7 +11,7 @@
 
 /** The screens the panel can show. */
 export type Screen =
-  "overview" | "bills" | "bill-edit" | "money" | "settings" | "goals" | "not-found";
+  "overview" | "bills" | "bill-edit" | "calendar" | "money" | "settings" | "goals" | "not-found";
 
 /** A parsed route: which screen plus any ids it carries. */
 export interface RouteInfo {
@@ -48,6 +48,9 @@ export function parseRoute(rawPath: string): RouteInfo {
     }
     return { screen: "bill-edit", billId: second };
   }
+  if (first === "calendar" && second === undefined) {
+    return { screen: "calendar", billId: null };
+  }
   if (first === "money" && second === undefined) {
     return { screen: "money", billId: null };
   }
@@ -69,6 +72,8 @@ export function buildPath(screen: Screen, billId?: string | null): string {
       return `${PREFIX}/bills`;
     case "bill-edit":
       return billId ? `${PREFIX}/bills/${billId}` : `${PREFIX}/bills/new`;
+    case "calendar":
+      return `${PREFIX}/calendar`;
     case "money":
       return `${PREFIX}/money`;
     case "settings":

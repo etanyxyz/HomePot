@@ -46,15 +46,13 @@ def sync_months(
     return months
 
 
-def should_recompute(
-    due: date, current: date, has_paid: bool, overridden: bool
-) -> bool:
+def should_recompute(due: date, current: date, overridden: bool) -> bool:
     """Whether an entry is recalculated when its bill or income changes.
 
-    Only unpaid, non-overridden entries from the current month onwards are
-    touched; paid shares and past months are history (plan §4).
+    Only non-overridden entries from the current month onwards are
+    touched; past months are history (plan §4).
     """
-    if overridden or has_paid:
+    if overridden:
         return False
     return (due.year, due.month) >= (current.year, current.month)
 

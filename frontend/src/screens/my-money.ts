@@ -411,7 +411,7 @@ export class ScreenMyMoney extends LitElement {
     }
   }
 
-  /** Actual figures for the viewed month, from the entries. */
+  /** The viewed month's actual shares for the caller, from the entries. */
   private summary(): TemplateResult {
     const ctx = this.ctx;
     if (ctx === null) {
@@ -422,12 +422,8 @@ export class ScreenMyMoney extends LitElement {
     if (own === undefined || own === null) {
       return html``;
     }
-    const entries = store.state.entries.filter((entry) => !entry.skipped);
+    const entries = store.state.entries;
     const owed = entries.reduce((sum, entry) => sum + (entry.shares[own.id] ?? 0), 0);
-    const paid = entries.reduce(
-      (sum, entry) => sum + (entry.paid[own.id] !== undefined ? (entry.shares[own.id] ?? 0) : 0),
-      0,
-    );
     return html`
       <h2>This month</h2>
       <table>
@@ -435,14 +431,6 @@ export class ScreenMyMoney extends LitElement {
           <tr>
             <th scope="row">Your shares due</th>
             <td class="num">${formatMoney(owed)}</td>
-          </tr>
-          <tr>
-            <th scope="row">Paid so far</th>
-            <td class="num">${formatMoney(paid)}</td>
-          </tr>
-          <tr>
-            <th scope="row">Still to pay</th>
-            <td class="num">${formatMoney(owed - paid)}</td>
           </tr>
         </tbody>
       </table>
@@ -452,8 +440,9 @@ export class ScreenMyMoney extends LitElement {
   /**
    * The left-over figures from ``summary/me`` (plan §4): the Budget
    * view (averaged figures, Monthly/Yearly switch) and the This month
-   * view (one-offs included), plus the Sankey of where the monthly
-   * income goes. Own view only.
+   * view (one-offs included), plus the Sankey of where the income
+   * goes — the chart follows the Budget's Monthly/Yearly switch too.
+   * Own view only.
    */
   private leftOver(): TemplateResult {
     const me = this.ctx?.store.state.me;
@@ -463,14 +452,16 @@ export class ScreenMyMoney extends LitElement {
     const factor = this.budgetYearly ? 12 : 1;
     const scaled = (pence: number): string => formatMoney(pence * factor);
     // A deduction row shows the minus only when there is something to
-    // deduct — "−£0.00" would just be noise.
-    const deduct = (pence: number): string => (pence === 0 ? formatMoney(0) : `−${scaled(pence)}`);
+    // deduct — "−£0.00" would just be noise. Only the Budget view is
+    // scaled by the switch; This month stays monthly.
+    const deduct = (pence: number, scale = true): string =>
+      pence === 0 ? formatMoney(0) : `−${scale ? scaled(pence) : formatMoney(pence)}`;
     const flows: SankeyFlow[] = [
-      { label: "Recurring bills", value: me.recurring_bill_share, colour: FILLS.honey },
-      { label: "Planned goals", value: me.planned_goals, colour: FILLS.plum },
+      { label: "Recurring bills", value: me.recurring_bill_share * factor, colour: FILLS.honey },
+      { label: "Planned goals", value: me.planned_goals * factor, colour: FILLS.plum },
       me.leftover_monthly >= 0
-        ? { label: "Left over", value: me.leftover_monthly, colour: FILLS.teal }
-        : { label: "Shortfall", value: -me.leftover_monthly, colour: FILLS.berry },
+        ? { label: "Left over", value: me.leftover_monthly * factor, colour: FILLS.teal }
+        : { label: "Shortfall", value: -me.leftover_monthly * factor, colour: FILLS.berry },
     ];
     return html`
       <h2>Left over</h2>
@@ -533,15 +524,15 @@ export class ScreenMyMoney extends LitElement {
               </tr>
               <tr>
                 <th scope="row">Recurring bills (your share)</th>
-                <td class="num">${deduct(me.recurring_bill_share)}</td>
+                <td class="num">${deduct(me.recurring_bill_share, false)}</td>
               </tr>
               <tr>
                 <th scope="row">One-off bills (your share)</th>
-                <td class="num">${deduct(me.one_off_bill_share)}</td>
+                <td class="num">${deduct(me.one_off_bill_share, false)}</td>
               </tr>
               <tr>
                 <th scope="row">Planned goal contributions</th>
-                <td class="num">${deduct(me.planned_goals)}</td>
+                <td class="num">${deduct(me.planned_goals, false)}</td>
               </tr>
               <tr>
                 <th scope="row">Left over this month</th>
@@ -551,9 +542,10 @@ export class ScreenMyMoney extends LitElement {
           </table>
         </section>
       </div>
-      <hp-sankey .income=${me.income_monthly} .outflows=${flows}></hp-sankey>
+      <hp-sankey .income=${me.income_monthly * factor} .outflows=${flows}></hp-sankey>
       <p class="meta">
-        Where the monthly income goes. The two tables above are this chart's text alternative.
+        Where the ${this.budgetYearly ? "yearly" : "monthly"} income goes. The two tables above are
+        this chart's text alternative.
       </p>
     `;
   }

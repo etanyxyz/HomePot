@@ -56,8 +56,6 @@ function entry(overrides: Partial<Entry> = {}): Entry {
     category: "housing",
     amount: 120_000,
     shares: { a: 60_000 },
-    paid: {},
-    skipped: false,
     overridden: false,
     ...overrides,
   };
@@ -148,15 +146,16 @@ describe("my-money left over", () => {
     expect(content).toContain("£500.00");
   });
 
-  it("keeps the month's actual shares table", async () => {
+  it("shows the month's actual shares for the member", async () => {
     const el = await screen((s) => {
-      s.state.entries = [entry({ paid: { a: "2027-03-02" } })];
+      s.state.entries = [entry()];
     });
     const content = text(el);
     expect(content).toContain("Your shares due");
     expect(content).toContain("£600.00");
-    expect(content).toContain("Paid so far");
-    expect(content).toContain("Still to pay");
+    // Payment state is not tracked (feedback round 2).
+    expect(content).not.toContain("Paid so far");
+    expect(content).not.toContain("Still to pay");
   });
 
   it("scales the budget view to yearly on the switch", async () => {
@@ -174,6 +173,35 @@ describe("my-money left over", () => {
     // 2200 × 12 = 26,400 per year.
     expect(text(el)).toContain("£26,400.00");
     expect(text(el)).toContain("Left over per year");
+  });
+
+  it("scales the Sankey to yearly with the Budget toggle", async () => {
+    const el = await screen((s) => {
+      s.state.me = me();
+    });
+    const yearly = [...el.shadowRoot!.querySelectorAll("button")].find(
+      (b) => b.textContent?.trim() === "Yearly",
+    );
+    expect(yearly).toBeDefined();
+    yearly?.click();
+    el.requestUpdate();
+    await el.updateComplete;
+    await el.updateComplete;
+    const sankey = el.shadowRoot!.querySelector("hp-sankey") as unknown as
+      (SankeyProps & { income: number }) | null;
+    expect(sankey?.income).toBe(300_000 * 12);
+    expect(sankey?.outflows.map((flow) => [flow.label, flow.value])).toEqual([
+      ["Recurring bills", 60_000 * 12],
+      ["Planned goals", 20_000 * 12],
+      ["Left over", 220_000 * 12],
+    ]);
+    expect(text(el)).toContain("Where the yearly income goes");
+    // The This month table stays monthly; the Budget view is scaled.
+    const thisMonth = el.shadowRoot!.querySelector('section[aria-label="This month view"]');
+    expect(thisMonth?.textContent).toContain("£600.00");
+    expect(thisMonth?.textContent).not.toContain("£7,200.00");
+    const budget = el.shadowRoot!.querySelector('section[aria-label="Budget view"]');
+    expect(budget?.textContent).toContain("£7,200.00");
   });
 
   it("feeds the Sankey with income, bills, goals and left over", async () => {

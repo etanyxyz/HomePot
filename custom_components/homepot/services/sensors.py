@@ -20,7 +20,6 @@ from ..domain.models import frequency_from_name
 from ..domain.money import annual_pence, recurring_monthly_average_pence
 from ..store import StoreData
 from . import bills as bill_service
-from . import entries as entry_service
 from .goals import saved_for
 
 
@@ -55,41 +54,16 @@ def yearly_bills_total(data: StoreData, today: date) -> int:
     return total
 
 
-def unpaid_this_month(data: StoreData, today: date) -> int:
-    """What is still unpaid this month (pence), skipped entries excluded.
-
-    The household pot's ``total - paid`` for the current month: every
-    share owed minus every share a member has ticked paid.
-    """
-    unpaid = 0
-    for entry in entry_service.month_entries(data, today.year, today.month):
-        if entry["skipped"]:
-            continue
-        owed = sum(entry["shares"].values())
-        paid = sum(
-            pence
-            for member_id, pence in entry["shares"].items()
-            if member_id in entry["paid"]
-        )
-        unpaid += owed - paid
-    return unpaid
-
-
 def next_bill_due(data: StoreData, today: date) -> tuple[str, str] | None:
-    """The soonest upcoming unpaid due date as ``(date, bill name)``.
+    """The soonest upcoming due date as ``(date, bill name)``.
 
-    Entries already fully paid or skipped are not "due"; an entry with
-    any unpaid share counts. ``None`` when nothing is upcoming.
+    ``None`` when no entry falls due today or later.
     """
     best: tuple[date, str] | None = None
     for entry in data["entries"].values():
-        if entry["skipped"]:
-            continue
         due = date.fromisoformat(entry["due_date"])
         if due < today:
             continue
-        if not any(member_id not in entry["paid"] for member_id in entry["shares"]):
-            continue  # fully paid
         if best is None or due < best[0]:
             best = (due, entry["name"])
     if best is None:

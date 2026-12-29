@@ -213,9 +213,11 @@ async def test_bill_split_validation(household: Household) -> None:
     assert resp["error"]["code"] == "invalid"
 
 
-async def test_bill_update_recomputes_unpaid_only(household: Household) -> None:
-    """Exit test: an edit after payment leaves paid entries alone and
-    recalculates the unpaid ones from the current month (plan §4)."""
+async def test_bill_update_recomputes_from_current_month_only(
+    household: Household,
+) -> None:
+    """An edit recalculates entries from the current month onwards, but
+    leaves a directly edited (overridden) entry alone (plan §4)."""
     created = await ws_call(
         household.alex,
         {
@@ -238,14 +240,15 @@ async def test_bill_update_recomputes_unpaid_only(household: Household) -> None:
     # Fortnightly from 1 Mar: 1st, 15th and 29th all fall in March.
     assert set(entries) == {"2027-03-01", "2027-03-15", "2027-03-29"}
 
-    await ws_call(
+    edit = await ws_call(
         household.alex,
         {
-            "type": "homepot/entries/set_share_paid",
+            "type": "homepot/entries/update",
             "entry_id": entries["2027-03-01"]["id"],
-            "member_id": household.member_ids["alex"],
+            "amount": 90000,
         },
     )
+    assert edit["success"], edit
     updated = await ws_call(
         household.alex,
         {
@@ -264,16 +267,17 @@ async def test_bill_update_recomputes_unpaid_only(household: Household) -> None:
             "result"
         ]["entries"]
     }
-    # The paid entry is history: amount and shares untouched.
-    assert after["2027-03-01"]["amount"] == 100000
-    assert after["2027-03-01"]["paid"] == {household.member_ids["alex"]: "2027-03-15"}
-    # The unpaid entries recalculated to the new amount.
+    # The direct edit is history: amount and overridden flag untouched.
+    assert after["2027-03-01"]["amount"] == 90000
+    assert after["2027-03-01"]["overridden"] is True
+    # The other entries recalculated to the new amount.
     assert after["2027-03-15"]["amount"] == 200000
     assert sum(after["2027-03-15"]["shares"].values()) == 200000
     assert after["2027-03-29"]["amount"] == 200000
 
 
-async def test_bill_delete_blocked_when_paid(household: Household) -> None:
+async def test_bill_delete_removes_bill_and_entries(household: Household) -> None:
+    """No payment state is tracked, so deleting is never blocked (§4)."""
     created = await ws_call(
         household.alex,
         {
@@ -288,24 +292,14 @@ async def test_bill_delete_blocked_when_paid(household: Household) -> None:
         },
     )
     bill_id = created["result"]["bill"]["id"]
-    entry_id = (await ws_call(household.alex, {"type": "homepot/month/get"}))["result"][
-        "entries"
-    ][0]["id"]
-    await ws_call(
-        household.alex,
-        {
-            "type": "homepot/entries/set_share_paid",
-            "entry_id": entry_id,
-            "member_id": household.member_ids["alex"],
-        },
-    )
     resp = await ws_call(
         household.alex, {"type": "homepot/bills/delete", "bill_id": bill_id}
     )
-    assert resp["error"]["code"] == "invalid"
-    # The bill and its entry survive.
+    assert resp["success"], resp
     listed = await ws_call(household.alex, {"type": "homepot/bills/list"})
-    assert bill_id in {b["id"] for b in listed["result"]["bills"]}
+    assert bill_id not in {b["id"] for b in listed["result"]["bills"]}
+    month = await ws_call(household.alex, {"type": "homepot/month/get"})
+    assert month["result"]["entries"] == []
 
 
 async def test_bill_non_member_rejected(household: Household) -> None:
@@ -316,7 +310,9 @@ async def test_bill_non_member_rejected(household: Household) -> None:
 # --- entries ---------------------------------------------------------------
 
 
-async def test_entry_skip_and_month(household: Household) -> None:
+async def test_month_get_lists_the_month_and_unknown_months_are_empty(
+    household: Household,
+) -> None:
     await ws_call(
         household.alex,
         {
@@ -333,12 +329,17 @@ async def test_entry_skip_and_month(household: Household) -> None:
         },
     )
     month = await ws_call(household.sam, {"type": "homepot/month/get"})
-    entry_id = month["result"]["entries"][0]["id"]
-
-    skipped = await ws_call(
-        household.sam, {"type": "homepot/entries/skip", "entry_id": entry_id}
-    )
-    assert skipped["result"]["entry"]["skipped"] is True
+    assert len(month["result"]["entries"]) == 1
+    assert set(month["result"]["entries"][0]) == {
+        "id",
+        "bill_id",
+        "due_date",
+        "name",
+        "category",
+        "amount",
+        "shares",
+        "overridden",
+    }
 
     # An unknown month is empty.
     empty = await ws_call(
@@ -375,6 +376,21 @@ async def test_entry_update_marks_overridden(household: Household) -> None:
 async def test_entry_commands_need_member(household: Household) -> None:
     resp = await ws_call(household.guest, {"type": "homepot/month/get"})
     assert resp["error"]["code"] == "not_member"
+
+
+async def test_paid_and_skip_commands_are_gone(household: Household) -> None:
+    """Feedback round 2 removed payment tracking: the commands no longer exist."""
+    for message in (
+        {
+            "type": "homepot/entries/set_share_paid",
+            "entry_id": "e1",
+            "member_id": household.member_ids["alex"],
+        },
+        {"type": "homepot/entries/skip", "entry_id": "e1"},
+    ):
+        resp = await ws_call(household.alex, message)
+        assert not resp["success"], message
+        assert resp["error"]["code"] == "unknown_command", message
 
 
 # --- bills: schedule edits re-sync entries (feedback fix) --------------------
@@ -431,7 +447,7 @@ async def test_bill_update_creates_entries_after_a_schedule_change(
     assert [e["due_date"] for e in month["entries"]] == ["2027-03-25"]
 
 
-async def test_bill_end_drops_unpaid_entries_after_the_end_date(
+async def test_bill_end_drops_entries_after_the_end_date(
     household: Household,
 ) -> None:
     created = await ws_call(
@@ -678,7 +694,7 @@ async def test_consent_change_recomputes_income_entries(household: Household) ->
         household.member_ids["sam"]: 10000,
     }
 
-    # Sam withdraws consent: the unpaid entry recalculates without his income.
+    # Sam withdraws consent: the entry recalculates without his income.
     resp = await ws_call(
         household.sam,
         {"type": "homepot/profile/update", "share_income_for_splits": False},

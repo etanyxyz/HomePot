@@ -2,7 +2,7 @@
 
 Each member picks their own notify target (a ``notify`` platform entity
 id) and a time; at that time — or the next sweep after it — HomePot
-reminds them about the unpaid shares due within their chosen window.
+reminds them about the shares due within their chosen window.
 A reminder is sent **once per entry per member** and recorded in the
 store (``reminders_sent``), so a restart or a repeated sweep never
 duffs the same bill twice.
@@ -59,10 +59,10 @@ def find_due_reminders(
     """The (member, entries) pairs that should be reminded now.
 
     A member is due when they are active, have a notify target, their
-    chosen time has passed, and they have an unpaid, non-skipped share
-    due within ``remind_days_before`` days that has not been reminded
-    yet. Past-due (overdue) shares are included: an unpaid bill due
-    yesterday still needs chasing, once.
+    chosen time has passed, and they have a share due within
+    ``remind_days_before`` days that has not been reminded yet.
+    Past-due (overdue) shares are included: a bill due yesterday still
+    needs chasing, once. Payment state is not tracked (feedback round 2).
     """
     due: list[tuple[MemberRecord, list[EntryRecord]]] = []
     # Local wall-clock time-of-day, compared against each member's
@@ -83,11 +83,7 @@ def find_due_reminders(
         limit = today + timedelta(days=member["remind_days_before"])
         entries: list[EntryRecord] = []
         for entry in data["entries"].values():
-            if entry["skipped"]:
-                continue
             if member["id"] not in entry["shares"]:
-                continue
-            if member["id"] in entry["paid"]:
                 continue
             if date.fromisoformat(entry["due_date"]) > limit:
                 continue
@@ -100,7 +96,7 @@ def find_due_reminders(
 
 
 def _build_message(member: MemberRecord, entries: list[EntryRecord]) -> str:
-    """The reminder body: the member's own unpaid shares and due dates.
+    """The reminder body: the member's own shares and due dates.
 
     Bill names, shares and due dates are household-level (plan §1 rule
     2), so nothing private crosses the wire; the figures are this
@@ -114,7 +110,7 @@ def _build_message(member: MemberRecord, entries: list[EntryRecord]) -> str:
     ]
     count = len(entries)
     noun = "bill is" if count == 1 else "bills are"
-    return f"{count} unpaid {noun} due soon: " + "; ".join(parts) + "."
+    return f"{count} {noun} due soon: " + "; ".join(parts) + "."
 
 
 async def _release(

@@ -79,30 +79,23 @@ describe("donutLayout", () => {
 describe("potLayerGeometry", () => {
   const interior = { x: 0, y: 0, width: 100, height: 200 };
 
-  it("is empty when nothing is owed", () => {
+  it("is empty when there is nothing to show", () => {
     expect(potLayerGeometry([], interior)).toEqual([]);
-    expect(potLayerGeometry([{ total: 0, paid: 0 }], interior)).toEqual([]);
+    expect(potLayerGeometry([{ total: 0 }], interior)).toEqual([]);
   });
 
   it("stacks bottom-up in list order with proportional heights", () => {
-    const layers = potLayerGeometry(
-      [
-        { total: 60, paid: 30 },
-        { total: 40, paid: 0 },
-      ],
-      interior,
-    );
+    const layers = potLayerGeometry([{ total: 60 }, { total: 40 }], interior);
     expect(layers).toHaveLength(2);
     // First (biggest) layer sits at the bottom of the jar.
-    expect(at(layers, 0)).toEqual({ y: 80, height: 120, paidWidth: 50, total: 60, paid: 30 });
-    expect(at(layers, 1)).toEqual({ y: 0, height: 80, paidWidth: 0, total: 40, paid: 0 });
+    expect(at(layers, 0)).toEqual({ y: 80, height: 120, total: 60 });
+    expect(at(layers, 1)).toEqual({ y: 0, height: 80, total: 40 });
   });
 
-  it("clamps the paid band into the layer width", () => {
-    const over = potLayerGeometry([{ total: 10, paid: 50 }], interior);
-    expect(at(over, 0).paidWidth).toBe(100);
-    const negative = potLayerGeometry([{ total: 10, paid: -5 }], interior);
-    expect(at(negative, 0).paidWidth).toBe(0);
+  it("drops zero-total layers", () => {
+    const layers = potLayerGeometry([{ total: 100 }, { total: 0 }], interior);
+    expect(layers).toHaveLength(1);
+    expect(at(layers, 0)).toEqual({ y: 0, height: 200, total: 100 });
   });
 });
 

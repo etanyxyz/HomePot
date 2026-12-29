@@ -6,6 +6,43 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-29
+
+Owner feedback round 2: HomePot tracks planned household expenses, not
+payments — a new Calendar tab, no paid tracking, and the Budget's
+Monthly/Yearly switch now drives the chart.
+
+### Added
+
+- **Calendar tab** (fifth main tab, `/homepot/calendar`): a Monday-first
+  month grid showing which days bills come out — each day lists the
+  bills due with their household amount, with previous/next month and
+  the month's grand total. Fetched per month; member-guarded like every
+  other screen.
+
+### Changed
+
+- **Bills tab** — the month's "due" list is gone; the tab shows the two
+  at-a-glance charts (by category, share per member), the list of every
+  bill with your own share, the month switcher and the search/filters.
+- **The pot** on the Overview is the month's grand total of all bills
+  by category (the jar stays, fully filled) — no paid/still-to-pay
+  split; the table view lists categories and totals only.
+- **My money** — the Yearly switch now also scales the income Sankey
+  and its caption; the This month table shows your shares due only.
+- **Overview** due list keeps the date-based badges (Overdue, Due soon)
+  and links to the Calendar instead of "tick paid".
+
+### Removed
+
+- **Payment tracking**: paid ticks and the paid-date state, "Skip this
+  one", the `entries/set_share_paid` and `entries/skip` commands, and
+  the "Unpaid this month" sensor. Store migration `(1,4)` → `(1,5)`
+  drops the stored `paid` and `skipped` entry fields (`overridden`
+  stays — a single occurrence can still be edited directly). Deleting a
+  bill is no longer blocked by paid shares; reminders go by due date
+  only.
+
 ## [1.0.1] - 2026-12-29
 
 Fixes from the owner's first real-use session (`docs/FEEDBACK.md`), plus

@@ -124,10 +124,6 @@ export class ScreenOverview extends LitElement {
       color: var(--warning-color, #c77f1a);
       border-color: var(--warning-color, #c77f1a);
     }
-    .badge.paid {
-      color: var(--success-color, #2a9d8f);
-      border-color: var(--success-color, #2a9d8f);
-    }
     .review {
       border-color: var(--warning-color, #c77f1a);
     }
@@ -242,11 +238,7 @@ export class ScreenOverview extends LitElement {
   private renderEntry(entry: Entry, memberId: string): TemplateResult {
     const share = entry.shares[memberId] ?? 0;
     let badge: TemplateResult;
-    if (entry.skipped) {
-      badge = html`<span class="badge">Skipped</span>`;
-    } else if (entry.paid[memberId] !== undefined) {
-      badge = html`<span class="badge paid">Paid ✓</span>`;
-    } else if (entry.due_date < todayIso()) {
+    if (entry.due_date < todayIso()) {
       badge = html`<span class="badge overdue">Overdue</span>`;
     } else if (entry.due_date <= daysFromNowIso(7)) {
       badge = html`<span class="badge soon">Due soon</span>`;
@@ -322,21 +314,10 @@ export class ScreenOverview extends LitElement {
           : html`<div class="grid">
               <section class="card" aria-label="The pot">
                 <h2>The pot — ${monthLabel}</h2>
-                <hp-pot
-                  .categories=${categories}
-                  .total=${pot?.total ?? 0}
-                  .paid=${pot?.paid ?? 0}
-                ></hp-pot>
+                <hp-pot .categories=${categories} .total=${pot?.total ?? 0}></hp-pot>
                 <p class="pot-figure">
-                  <span class="big">${formatMoney(pot?.paid ?? 0)}</span>
-                  <span class="sub">
-                    paid of ${formatMoney(pot?.total ?? 0)} due
-                    ${
-                      pot !== null && pot.total > 0
-                        ? html`· ${formatMoney(pot.total - pot.paid)} still to pay`
-                        : ""
-                    }
-                  </span>
+                  <span class="big">${formatMoney(pot?.total ?? 0)}</span>
+                  <span class="sub">total bills this month</span>
                 </p>
                 ${
                   pot !== null && pot.total > 0
@@ -347,8 +328,6 @@ export class ScreenOverview extends LitElement {
                             <tr>
                               <th scope="col">Category</th>
                               <th scope="col" class="num">Total</th>
-                              <th scope="col" class="num">Paid</th>
-                              <th scope="col" class="num">Unpaid</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -357,15 +336,13 @@ export class ScreenOverview extends LitElement {
                                 html`<tr>
                                   <td>${row.category}</td>
                                   <td class="num">${formatMoney(row.total)}</td>
-                                  <td class="num">${formatMoney(row.paid)}</td>
-                                  <td class="num">${formatMoney(row.total - row.paid)}</td>
                                 </tr>`,
                             )}
                           </tbody>
                         </table>
                       </details>`
                     : html`<div class="empty">
-                        <p>Nothing due this month.</p>
+                        <p>No bills this month.</p>
                         <p>
                           <button class="link" @click=${() => ctx.navigate("/homepot/bills/new")}>
                             Add a bill
@@ -385,8 +362,8 @@ export class ScreenOverview extends LitElement {
                       </ul>`
                 }
                 <p>
-                  <button class="link" @click=${() => ctx.navigate("/homepot/bills")}>
-                    Open Bills to tick paid
+                  <button class="link" @click=${() => ctx.navigate("/homepot/calendar")}>
+                    Open the calendar
                   </button>
                 </p>
               </section>

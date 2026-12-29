@@ -82,27 +82,16 @@ async def test_summary_forbidden_when_turned_off(household: Household) -> None:
 
 
 async def test_summary_household_pot(household: Household) -> None:
+    """The pot is the month's grand total of bills by category — no paid
+    state is tracked (feedback round 2)."""
     await create_rent(household)
-    month = await call(household.sam, {"type": "homepot/month/get"})
-    entry = month["entries"][0]
-    resp = await ws_call(
-        household.sam,
-        {
-            "type": "homepot/entries/set_share_paid",
-            "entry_id": entry["id"],
-            "member_id": household.member_ids["sam"],
-        },
-    )
-    assert resp["success"], resp
 
     pot = await call(household.alex, {"type": "homepot/summary/household"})
 
     assert pot["year"] == 2027 and pot["month"] == 3
-    assert pot["categories"] == [
-        {"category": "housing", "total": 100000, "paid": 50000}
-    ]
+    assert pot["categories"] == [{"category": "housing", "total": 100000}]
     assert pot["total"] == 100000
-    assert pot["paid"] == 50000
+    assert "paid" not in pot
     assert pot["needs_review"] == []
     # Household data is the same for every member.
     assert (await call(household.sam, {"type": "homepot/summary/household"})) == pot

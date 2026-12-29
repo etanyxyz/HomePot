@@ -21,7 +21,7 @@ from homeassistant.util import dt as dt_util
 
 from ..const import DOMAIN
 from ..domain.models import FREQUENCY_NAMES
-from ..services import ConflictError, NotYoursError, PaidError
+from ..services import ConflictError, NotYoursError
 from ..services.members import member_by_ha_user
 from ..store import (
     BillRecord,
@@ -99,10 +99,6 @@ def service_errors() -> Iterator[None]:
         raise ApiError(CONFLICT, "The record changed; reload and try again") from err
     except NotYoursError as err:
         raise ApiError(FORBIDDEN, "Only the contributor can delete that") from err
-    except PaidError as err:
-        raise ApiError(
-            INVALID, "A share was paid on this bill; end it instead of deleting"
-        ) from err
 
 
 def positive_pence(value: object, field: str) -> int:
@@ -179,8 +175,6 @@ def entry_view(entry: EntryRecord) -> dict[str, Any]:
         "category": entry["category"],
         "amount": entry["amount"],
         "shares": entry["shares"],
-        "paid": entry["paid"],
-        "skipped": entry["skipped"],
         "overridden": entry["overridden"],
     }
 

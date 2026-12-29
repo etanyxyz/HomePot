@@ -74,21 +74,8 @@ class YearlyBillsTotalSensor(HomePotSensorBase):
         return sensor_service.yearly_bills_total(self._runtime.data, _today(self.hass))
 
 
-class UnpaidThisMonthSensor(HomePotSensorBase):
-    """What is still unpaid this month (pence), skipped entries excluded."""
-
-    _attr_name = "Unpaid this month"
-    _attr_unique_id = "unpaid_this_month"
-    _attr_state_class = SensorStateClass.MEASUREMENT
-
-    @property
-    def native_value(self) -> int:
-        """The current month's owed-minus-paid total."""
-        return sensor_service.unpaid_this_month(self._runtime.data, _today(self.hass))
-
-
 class NextBillDueSensor(HomePotSensorBase):
-    """The soonest upcoming unpaid due date, with the bill name as an attribute."""
+    """The soonest upcoming due date, with the bill name as an attribute."""
 
     _attr_name = "Next bill due"
     _attr_unique_id = "next_bill_due"
@@ -203,7 +190,6 @@ class _SensorManager:
             self._fixed = {
                 "monthly": MonthlyBillsTotalSensor(self._runtime),
                 "yearly": YearlyBillsTotalSensor(self._runtime),
-                "unpaid": UnpaidThisMonthSensor(self._runtime),
                 "next_bill": NextBillDueSensor(self._runtime),
             }
             to_add.extend(self._fixed.values())

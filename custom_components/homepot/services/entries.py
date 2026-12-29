@@ -1,15 +1,16 @@
-"""Dated bill entries: sync, recompute, pay, skip (plan §4).
+"""Dated bill entries: sync, reconcile, recompute, direct edit (plan §4).
 
 Entries are created idempotently on ``(bill_id, due_date)`` for the months
 from the bill's floor (the later of its anchor month and creation month) up
 to the current month; future months are never stored. Editing a bill or an
-income recalculates only unpaid, non-overridden entries from the current
-month onwards — paid shares and past months are history.
+income recalculates only non-overridden entries from the current month
+onwards — past months are history. Payment state is not tracked
+(feedback round 2): an entry is a due occurrence with its shares.
 
 A bill change can also move the schedule itself (anchor, frequency,
 one-off, end date): ``reconcile_bill_entries`` makes the current month's
-entries match the new schedule, dropping stale unpaid ones and creating
-the missing ones. Turning a member off recalculates equal and income
+entries match the new schedule, dropping stale ones and creating the
+missing ones. Turning a member off recalculates equal and income
 splits among the remaining active participants; percent and amount
 splits with a turned-off participant are flagged "Needs review" and
 create no new entries until the split is fixed.
@@ -187,8 +188,6 @@ def sync_bill_entries(
                 "category": bill["category"],
                 "amount": bill["amount"],
                 "shares": compute_entry_shares(data, bill, due),
-                "paid": {},
-                "skipped": False,
                 "overridden": False,
             }
             data["entries"][entry["id"]] = entry
@@ -210,11 +209,11 @@ def reconcile_bill_entries(
 ) -> list[EntryRecord]:
     """Make ``bill``'s current-month entries match its schedule (plan §4).
 
-    After a bill change the current month's unpaid, non-overridden,
-    non-skipped entries whose due date the new schedule no longer
-    produces are removed (with any reminder claims pointing at them),
-    and the missing ones for the new schedule are created. Paid,
-    overridden and skipped entries and past months are history and stay.
+    After a bill change the current month's non-overridden entries whose
+    due date the new schedule no longer produces are removed (with any
+    reminder claims pointing at them), and the missing ones for the new
+    schedule are created. Overridden entries and past months are history
+    and stay.
     """
     anchor = date.fromisoformat(bill["anchor_date"])
     frequency = _frequency(bill["frequency"])
@@ -229,9 +228,7 @@ def reconcile_bill_entries(
         for entry in data["entries"].values()
         if entry["bill_id"] == bill["id"]
         and _entry_month(entry) == (today.year, today.month)
-        and not entry["paid"]
         and not entry["overridden"]
-        and not entry["skipped"]
         and date.fromisoformat(entry["due_date"]) not in wanted
     ]
     for entry in stale:
@@ -243,7 +240,7 @@ def reconcile_bill_entries(
 
 
 def recompute_bill_entries(data: StoreData, bill: BillRecord, today: date) -> int:
-    """Recalculate unpaid, non-overridden entries from the current month.
+    """Recalculate non-overridden entries from the current month onwards.
 
     A blocked split keeps its stored entries untouched (no partial
     recalculation while flagged) and is flagged "Needs review"; the
@@ -257,7 +254,7 @@ def recompute_bill_entries(data: StoreData, bill: BillRecord, today: date) -> in
         if entry["bill_id"] != bill["id"]:
             continue
         due = date.fromisoformat(entry["due_date"])
-        if not should_recompute(due, today, bool(entry["paid"]), entry["overridden"]):
+        if not should_recompute(due, today, entry["overridden"]):
             continue
         entry["amount"] = bill["amount"]
         entry["name"] = bill["name"]
@@ -269,7 +266,7 @@ def recompute_bill_entries(data: StoreData, bill: BillRecord, today: date) -> in
 
 
 def recompute_income_entries(data: StoreData, today: date) -> int:
-    """Recalculate unpaid income-method entries after an income change."""
+    """Recalculate income-method entries after an income change."""
     changed = 0
     for bill in data["bills"].values():
         if bill["split"]["method"] != SplitMethod.INCOME.value:
@@ -296,24 +293,6 @@ def get_entry(data: StoreData, entry_id: str) -> EntryRecord:
     entry = data["entries"].get(entry_id)
     if entry is None:
         raise KeyError(entry_id)
-    return entry
-
-
-def set_share_paid(
-    data: StoreData, entry_id: str, member_id: str, paid_on: date
-) -> EntryRecord:
-    """Mark one participant's share of an entry paid on ``paid_on``."""
-    entry = get_entry(data, entry_id)
-    if member_id not in entry["shares"]:
-        raise KeyError(member_id)
-    entry["paid"][member_id] = paid_on.isoformat()
-    return entry
-
-
-def skip_entry(data: StoreData, entry_id: str) -> EntryRecord:
-    """Skip an entry so it is not chased (plan §3 month commands)."""
-    entry = get_entry(data, entry_id)
-    entry["skipped"] = True
     return entry
 
 

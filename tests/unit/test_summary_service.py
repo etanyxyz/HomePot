@@ -99,51 +99,44 @@ def sync(data: StoreData) -> None:
 # --- household_pot -------------------------------------------------------------
 
 
-def test_household_pot_sums_shares_and_paid() -> None:
+def test_household_pot_sums_month_totals_by_category() -> None:
+    """The pot is the month's grand total of bills, by category."""
     data = empty_data()
     add_member(data, "m1")
     add_member(data, "m2")
     add_bill(data, "rent", amount=100000)
+    add_bill(data, "power", category="utility", amount=20000)
     sync(data)
-    entry = next(e for e in data["entries"].values() if e["due_date"] == "2027-03-01")
-    entry_service.set_share_paid(data, entry["id"], "m1", TODAY)
 
     pot = summary_service.household_pot(data, 2027, 3)
 
     assert pot["categories"] == [
-        {"category": "housing", "total": 100000, "paid": 50000}
+        {"category": "housing", "total": 100000},
+        {"category": "utility", "total": 20000},
     ]
-    assert pot["total"] == 100000
-    assert pot["paid"] == 50000
+    assert pot["total"] == 120000
     assert pot["needs_review"] == []
     assert (pot["year"], pot["month"]) == (2027, 3)
 
 
-def test_household_pot_skips_and_lists_review() -> None:
+def test_household_pot_lists_review() -> None:
     data = empty_data()
     add_member(data, "m1")
     add_bill(data, "a", category="zeta", amount=30000)
     add_bill(data, "b", category="alpha", amount=50000)
     add_bill(data, "c", category="alpha", amount=10000)
     sync(data)
-    # Skip one entry; flag one bill for review.
-    skipped = next(
-        e
-        for e in data["entries"].values()
-        if e["bill_id"] == "c" and e["due_date"] == "2027-03-01"
-    )
-    entry_service.skip_entry(data, skipped["id"])
     data["bills"]["b"]["needs_review"] = True
     data["bills"]["a"]["needs_review"] = True
 
     pot = summary_service.household_pot(data, 2027, 3)
 
-    # Only the two non-skipped entries count; categories sort by total desc.
+    # Categories sort by total desc; needs review lists bills by name.
     assert pot["categories"] == [
-        {"category": "alpha", "total": 50000, "paid": 0},
-        {"category": "zeta", "total": 30000, "paid": 0},
+        {"category": "alpha", "total": 60000},
+        {"category": "zeta", "total": 30000},
     ]
-    # Needs review lists flagged bills, sorted by name.
+    assert pot["total"] == 90000
     assert [row["name"] for row in pot["needs_review"]] == ["a", "b"]
 
 
@@ -156,7 +149,6 @@ def test_household_pot_empty_month() -> None:
         "month": 3,
         "categories": [],
         "total": 0,
-        "paid": 0,
         "needs_review": [],
     }
 
@@ -407,27 +399,6 @@ def test_my_summary_one_offs_this_month() -> None:
     assert result["leftover_this_month"] == 50000 - 10000
 
 
-def test_my_summary_skipped_entries_excluded() -> None:
-    data = empty_data()
-    add_member(data, "m1")
-    add_member(data, "m2")
-    add_bill(
-        data,
-        "skipme",
-        amount=20000,
-        one_off=True,
-        frequency=None,
-        anchor=date(2027, 3, 5),
-    )
-    sync(data)
-    entry = next(e for e in data["entries"].values() if e["due_date"] == "2027-03-05")
-    entry_service.skip_entry(data, entry["id"])
-
-    result = summary_service.my_summary(data, "m1", TODAY)
-
-    assert result["one_off_bill_share"] == 0
-
-
 # --- trends ---------------------------------------------------------------------------
 
 
@@ -447,22 +418,3 @@ def test_trends_window_and_zeros() -> None:
     assert months[-1]["by_category"] == {"housing": 100000}
     # Every earlier month is a zero with no categories.
     assert all(m["total"] == 0 and m["by_category"] == {} for m in months[:-1])
-
-
-def test_trends_excludes_skipped() -> None:
-    data = empty_data()
-    add_member(data, "m1")
-    add_bill(data, "a", amount=30000)
-    add_bill(data, "b", amount=70000)
-    sync(data)
-    entry = next(
-        e
-        for e in data["entries"].values()
-        if e["bill_id"] == "b" and e["due_date"] == "2027-03-01"
-    )
-    entry_service.skip_entry(data, entry["id"])
-
-    months = summary_service.trends(data, TODAY)["months"]
-
-    assert months[-1]["total"] == 30000
-    assert months[-1]["by_category"] == {"housing": 30000}

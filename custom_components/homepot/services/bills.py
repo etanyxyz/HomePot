@@ -12,7 +12,7 @@ from datetime import date
 from typing import Any, Final
 
 from ..store import BillRecord, SplitRecord, StoreData
-from . import ConflictError, PaidError
+from . import ConflictError
 
 #: Fields a bill update may change (plan §3 data model).
 BILL_FIELDS: Final[frozenset[str]] = frozenset(
@@ -105,7 +105,7 @@ def update_bill(
     """Apply validated changes and bump the revision.
 
     A stale ``revision`` raises :class:`ConflictError` (plan §3). The
-    caller recalculates the bill's unpaid entries afterwards.
+    caller recalculates the bill's entries afterwards.
     """
     bill = get_bill(data, bill_id)
     if bill["revision"] != revision:
@@ -125,15 +125,13 @@ def end_bill(data: StoreData, bill_id: str, end_date: date) -> BillRecord:
 
 
 def delete_bill(data: StoreData, bill_id: str) -> None:
-    """Delete a bill and its entries, only when no share was ever paid.
+    """Delete a bill and its entries (plan §4).
 
-    Otherwise raises :class:`PaidError` and the caller offers "End bill"
-    instead (plan §4).
+    Payment state is not tracked (feedback round 2), so a bill can
+    always be deleted; "End bill" remains for stopping a recurring bill
+    while keeping its history.
     """
     get_bill(data, bill_id)
-    for entry in data["entries"].values():
-        if entry["bill_id"] == bill_id and entry["paid"]:
-            raise PaidError(bill_id)
     del data["bills"][bill_id]
     for entry_id in [
         entry["id"] for entry in data["entries"].values() if entry["bill_id"] == bill_id

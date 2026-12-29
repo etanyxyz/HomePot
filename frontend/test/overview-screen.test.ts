@@ -45,9 +45,8 @@ function pot(overrides: Partial<HouseholdPot> = {}): HouseholdPot {
   return {
     year: 2027,
     month: 3,
-    categories: [{ category: "housing", total: 100_000, paid: 40_000 }],
+    categories: [{ category: "housing", total: 100_000 }],
     total: 100_000,
-    paid: 40_000,
     needs_review: [],
     ...overrides,
   };
@@ -62,8 +61,6 @@ function entry(overrides: Partial<Entry> = {}): Entry {
     category: "housing",
     amount: 100_000,
     shares: { a: 50_000, b: 50_000 },
-    paid: {},
-    skipped: false,
     overridden: false,
     ...overrides,
   };
@@ -161,23 +158,27 @@ describe("overview screen", () => {
     expect(text(off)).toContain("turned off");
   });
 
-  it("shows the pot figures and the still-to-pay remainder", async () => {
+  it("shows the pot's grand total for the month", async () => {
     const el = await screen((s) => {
       s.state.pot = pot();
     });
     const content = text(el);
     expect(content).toContain("The pot — March 2027");
-    expect(content).toContain("£400.00");
     expect(content).toContain("£1,000.00");
-    expect(content).toContain("£600.00 still to pay");
+    expect(content).toContain("total bills this month");
     expect(tag(el, "hp-pot")).not.toBeNull();
+    // The table lists categories and totals only — no paid state.
+    const table = el.shadowRoot!.querySelector("details table");
+    expect(table?.querySelectorAll("thead th")).toHaveLength(2);
+    expect(table?.textContent).toContain("housing");
+    expect(content).not.toContain("paid");
   });
 
-  it("offers the next action when nothing is due", async () => {
+  it("offers the next action when there are no bills this month", async () => {
     const el = await screen((s) => {
-      s.state.pot = pot({ categories: [], total: 0, paid: 0 });
+      s.state.pot = pot({ categories: [], total: 0 });
     });
-    expect(text(el)).toContain("Nothing due this month.");
+    expect(text(el)).toContain("No bills this month.");
     expect(tag(el, "button")?.textContent).toContain("Add a bill");
   });
 
@@ -192,32 +193,25 @@ describe("overview screen", () => {
     expect(content).toContain("fell back to an equal split");
   });
 
-  it("badges the due list by status, never by colour alone", async () => {
+  it("badges the due list by date status, never by colour alone", async () => {
     const el = await screen((s) => {
       s.state.entries = [
-        entry({
-          id: "paid",
-          name: "Paid one",
-          due_date: daysFromNowIso(-10),
-          paid: { a: "2027-03-01" },
-        }),
         entry({ id: "overdue", name: "Late one", due_date: daysFromNowIso(-2) }),
         entry({ id: "soon", name: "Soon one", due_date: daysFromNowIso(3) }),
         entry({ id: "later", name: "Later one", due_date: daysFromNowIso(30) }),
-        entry({ id: "skipped", name: "Skipped one", skipped: true, due_date: daysFromNowIso(5) }),
       ];
     });
     const content = text(el);
-    expect(content).toContain("Paid ✓");
     expect(content).toContain("Overdue");
     expect(content).toContain("Due soon");
     expect(content).toContain("Due");
-    expect(content).toContain("Skipped");
+    // Payment state is not tracked (feedback round 2).
+    expect(content).not.toContain("Paid");
+    expect(content).not.toContain("Skipped");
     // Sorted by due date: the overdue entry precedes the future ones.
     const names = [...el.shadowRoot!.querySelectorAll("li.row .name")].map((n) =>
       (n.textContent ?? "").trim(),
     );
-    expect(names.indexOf("Paid one")).toBeLessThan(names.indexOf("Late one"));
     expect(names.indexOf("Late one")).toBeLessThan(names.indexOf("Soon one"));
   });
 

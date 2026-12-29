@@ -70,7 +70,6 @@ function fakeHass(responses: Record<string, unknown> = {}): {
       month: 3,
       categories: [],
       total: 0,
-      paid: 0,
       needs_review: [],
     },
     "homepot/summary/me": { year: 2027, month: 3 },

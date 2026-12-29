@@ -47,7 +47,7 @@ async def test_no_sensors_before_the_switch(
     assert find_entity(hass, "next_bill_due") is None
 
 
-async def test_switch_on_creates_the_four_fixed_sensors(
+async def test_switch_on_creates_the_fixed_sensors(
     hass: HomeAssistant, household: Household
 ) -> None:
     await publish(household, True)
@@ -55,10 +55,11 @@ async def test_switch_on_creates_the_four_fixed_sensors(
     for unique_id in (
         "monthly_bills_total",
         "yearly_bills_total",
-        "unpaid_this_month",
         "next_bill_due",
     ):
         assert find_entity(hass, unique_id) is not None, unique_id
+    # Payment state is not tracked, so there is no "unpaid" sensor.
+    assert find_entity(hass, "unpaid_this_month") is None
 
 
 async def test_switch_off_removes_the_entities(
@@ -133,7 +134,7 @@ async def test_monthly_total_reflects_a_bill(
     assert state.state == "10000"  # £100.00 monthly
 
 
-async def test_unpaid_and_next_due_track_entries(
+async def test_next_due_tracks_entries(
     hass: HomeAssistant, household: Household
 ) -> None:
     # Anchored on the 20th so the only March entry (due 2027-03-20) is
@@ -155,9 +156,7 @@ async def test_unpaid_and_next_due_track_entries(
     )
     await publish(household, True)
     await hass.async_block_till_done()
-    unpaid = hass.states.get(find_entity(hass, "unpaid_this_month") or "")
     next_due = hass.states.get(find_entity(hass, "next_bill_due") or "")
-    assert unpaid is not None and unpaid.state == "10000"
     assert next_due is not None and next_due.state == "2027-03-20"
     assert next_due.attributes.get("bill") == "Rent"
 
@@ -254,7 +253,6 @@ async def test_sensors_hold_no_private_data(
     for unique_id in (
         "monthly_bills_total",
         "yearly_bills_total",
-        "unpaid_this_month",
         "next_bill_due",
     ):
         entity_id = find_entity(hass, unique_id)

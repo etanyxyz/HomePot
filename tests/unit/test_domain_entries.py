@@ -79,19 +79,18 @@ def test_sync_months_one_off_still_spans_range() -> None:
 
 
 @pytest.mark.parametrize(
-    ("due", "current", "has_paid", "overridden", "expected"),
+    ("due", "current", "overridden", "expected"),
     [
-        (date(2027, 3, 10), date(2027, 3, 1), False, False, True),  # current month
-        (date(2027, 4, 10), date(2027, 3, 1), False, False, True),  # future month
-        (date(2027, 2, 10), date(2027, 3, 1), False, False, False),  # past month
-        (date(2027, 3, 10), date(2027, 3, 1), True, False, False),  # paid
-        (date(2027, 3, 10), date(2027, 3, 1), False, True, False),  # overridden
+        (date(2027, 3, 10), date(2027, 3, 1), False, True),  # current month
+        (date(2027, 4, 10), date(2027, 3, 1), False, True),  # future month
+        (date(2027, 2, 10), date(2027, 3, 1), False, False),  # past month
+        (date(2027, 3, 10), date(2027, 3, 1), True, False),  # overridden
     ],
 )
 def test_should_recompute(
-    due: date, current: date, has_paid: bool, overridden: bool, expected: bool
+    due: date, current: date, overridden: bool, expected: bool
 ) -> None:
-    assert should_recompute(due, current, has_paid, overridden) is expected
+    assert should_recompute(due, current, overridden) is expected
 
 
 def test_compute_shares_equal() -> None:

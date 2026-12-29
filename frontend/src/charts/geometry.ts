@@ -87,23 +87,17 @@ export interface PotLayer {
   /** Top edge of the layer band. */
   y: number;
   height: number;
-  /** Width of the coloured (paid) part, anchored to the left. */
-  paidWidth: number;
   total: number;
-  paid: number;
 }
 
 /**
  * Stack the pot's category layers bottom-up, in the order given (the
  * API sorts categories by total descending, so the biggest sits at the
- * bottom of the jar). Each layer's height is its share of the total;
- * its paid part is a left-anchored band of ``paid/total`` of the
- * layer's width — the rest stays an outline (plan §5).
+ * bottom of the jar). Each layer's height is its share of the total and
+ * each band spans the full interior width — the pot shows the grand
+ * total of the month's bills (feedback round 2: no paid split).
  */
-export function potLayerGeometry(
-  layers: { total: number; paid: number }[],
-  interior: PotInterior,
-): PotLayer[] {
+export function potLayerGeometry(layers: { total: number }[], interior: PotInterior): PotLayer[] {
   const visible = layers.filter((l) => l.total > 0);
   const total = visible.reduce((sum, l) => sum + l.total, 0);
   if (total <= 0 || visible.length === 0) {
@@ -114,14 +108,7 @@ export function potLayerGeometry(
   for (const layer of visible) {
     const height = (layer.total / total) * interior.height;
     y -= height;
-    const fraction = layer.total > 0 ? Math.min(1, Math.max(0, layer.paid / layer.total)) : 0;
-    result.push({
-      y,
-      height,
-      paidWidth: fraction * interior.width,
-      total: layer.total,
-      paid: layer.paid,
-    });
+    result.push({ y, height, total: layer.total });
   }
   return result;
 }

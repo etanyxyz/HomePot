@@ -224,20 +224,8 @@ export class HomePotApi {
     return this.call("homepot/month/get", year === undefined ? {} : { year, month });
   }
 
-  setSharePaid(entryId: string, memberId: string, paidOn?: string): Promise<{ entry: Entry }> {
-    return this.call("homepot/entries/set_share_paid", {
-      entry_id: entryId,
-      member_id: memberId,
-      ...(paidOn === undefined ? {} : { paid_on: paidOn }),
-    });
-  }
-
   entryUpdate(entryId: string, updates: Record<string, unknown>): Promise<{ entry: Entry }> {
     return this.call("homepot/entries/update", { entry_id: entryId, ...updates });
-  }
-
-  skipEntry(entryId: string): Promise<{ entry: Entry }> {
-    return this.call("homepot/entries/skip", { entry_id: entryId });
   }
 
   // --- Goals ----------------------------------------------------------------
