@@ -853,3 +853,14 @@ logs."* — **22/22 checks, JOURNEY PASSED**
   served bundle carries the pot legend, the panel answers 200, logs are
   clean and the household data (store 1.5, etany + Partner, four bills)
   is intact.
+
+### README screenshots refresh
+
+- Captured all screens (light and dark, 360/390/768/1440 widths) via
+  `hp_shot_readme.py` against the live v1.2.0 sandbox using a temporary
+  demo household; reviewed the 8 README images plus Calendar
+  light/dark before copying them into `docs/images/`. The sandbox store
+  was backed up first and restored byte-for-byte afterwards (md5
+  `0f753663595a1d1ffae80a6baf02f25b`), verified: store 1.5, members
+  etany + Partner, four bills/entries, India Trip goal, Marketplace
+  record v1.2.0 @ 378b3c7, panel 200, logs clean.

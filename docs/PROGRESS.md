@@ -1093,8 +1093,21 @@ categories; nothing extra beyond this for now).
   layered fill, glints, legend row, table with Your share column, zero
   console errors. The temp member's share reads £0.00 because entries
   predate them (owner's own share is £715.00).
-- Note: README screenshots in `docs/images/` still show the pre-1.1.0
-  UI.
+- README screenshots refreshed after the 1.2.0 release (see next
+  section).
+
+### README screenshots refresh (post-1.2.0)
+
+- Recaptured every README image against v1.2.0 with a seeded demo
+  household (HP Alex / HP Sam; Rent, Electricity + Gas, Water, Council
+  Tax, Internet, Streaming; salaries; joint House deposit + personal
+  Emergency fund goals), then restored the sandbox store from an exact
+  backup (md5 verified; etany + Partner, four bills, entries and India
+  Trip intact).
+- Updated the 8 existing images plus added Calendar (light/dark,
+  tablet width). Admin settings now shows the round-2 sensor
+  description; Overview/Bills/Goals/Settings show the new navigation
+  and pot.
 
 ### Sandbox state after this session
 

@@ -10,6 +10,10 @@ every member) or private (visible to its owner alone).
 |---|---|
 | ![Overview on a phone](docs/images/overview-phone-light.png) | ![Bills on a phone](docs/images/bills-phone-light.png) |
 
+| Calendar (light) | Calendar (dark) |
+|---|---|
+| ![Calendar on a tablet](docs/images/calendar-light.png) | ![Calendar on a tablet, dark theme](docs/images/calendar-dark.png) |
+
 | My money (light) | My money (dark) |
 |---|---|
 | ![My money on desktop](docs/images/money-desktop-light.png) | ![My money on desktop, dark theme](docs/images/money-desktop-dark.png) |
