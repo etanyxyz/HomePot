@@ -798,3 +798,13 @@ logs."* — **22/22 checks, JOURNEY PASSED**
 - Pot: Rent £995.00 + Tax £190.00 + Utility £150.00 = £1,335.00 total;
   `summary/me` unchanged (£715.00 recurring share, £400.00 goals,
   £885.00 left over).
+
+### Marketplace update
+
+- `v1.1.0` was installed over the sandbox through the Marketplace
+  WebSocket API (`marketplace/repository/refresh` +
+  `marketplace/repository/install` with `version: "v1.1.0"`); after a
+  restart the Marketplace record shows `version_installed: "v1.1.0",
+  installed_commit: "6f573de"`, the on-disk manifest reads `1.1.0`, the
+  served bundle carries the new UI, the panel answers 200, the logs stay
+  clean and the household data (store 1.5, four bills) is intact.

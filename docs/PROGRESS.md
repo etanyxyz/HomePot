@@ -1031,7 +1031,7 @@ sensor; remove the stored paid/skip data and commands completely).
 ### Sandbox state after this session
 
 - Build deployed; Marketplace update to `v1.1.0` verified after the tag
-  (record `v1.1.0`; detail in `docs/TESTING.md`).
+  (record `v1.1.0 @ 6f573de`; detail in `docs/TESTING.md`).
 - Household data intact (etany + Partner; Rent, Electricity + Gas,
   Council Tax, Internet; entries for 31 Dec); temporary check user
   erased; logs clean apart from the standing custom-integration warning.
