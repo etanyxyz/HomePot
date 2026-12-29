@@ -4,9 +4,8 @@
  *
  * Saving goes through the API with the bill's revision, so a stale
  * edit gets a ``conflict`` and the screen offers to reload instead of
- * silently clobbering the other session (plan journey 12). Delete is
- * refused by the server once any share was paid (plan §4); the error
- * is shown as-is.
+ * silently clobbering the other session (plan journey 12). Delete
+ * removes the bill and its entries; the error is shown as-is.
  */
 
 import { LitElement, css, html, type TemplateResult } from "lit";
@@ -395,10 +394,7 @@ export class ScreenBillEdit extends LitElement {
       await ctx.store.api.billDelete(this.billId);
       ctx.navigate(buildPath("bills"));
     } catch (err) {
-      this.error =
-        err instanceof HomePotApiError
-          ? err.message
-          : "Deleting failed. A bill with a paid share cannot be deleted.";
+      this.error = err instanceof HomePotApiError ? err.message : "Deleting failed.";
     }
   }
 
@@ -604,8 +600,7 @@ export class ScreenBillEdit extends LitElement {
       >
         <p>
           The bill stops after
-          <strong>${this.form.endDate || "the chosen date"}</strong>. Past entries and paid shares
-          stay as history.
+          <strong>${this.form.endDate || "the chosen date"}</strong>. Past entries stay as history.
         </p>
       </hp-dialog>
 
@@ -623,10 +618,7 @@ export class ScreenBillEdit extends LitElement {
           ctx.dismissDialog("bill-delete");
         }}
       >
-        <p>
-          This removes the bill and its unpaid entries. A bill with any paid share cannot be deleted
-          — end it instead.
-        </p>
+        <p>This removes the bill and its entries. To keep the history, end the bill instead.</p>
       </hp-dialog>
     `;
   }

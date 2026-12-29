@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-29
+
+### Fixed
+
+- Removed the last paid-tracking wording from the bill editor: the
+  delete and end-bill dialogs and the delete fallback error message no
+  longer mention paid shares (feedback round 2 follow-up; the bundle is
+  rebuilt).
+
 ## [1.1.0] - 2026-12-29
 
 Owner feedback round 2: HomePot tracks planned household expenses, not

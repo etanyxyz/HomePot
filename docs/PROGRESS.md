@@ -1035,3 +1035,9 @@ sensor; remove the stored paid/skip data and commands completely).
 - Household data intact (etany + Partner; Rent, Electricity + Gas,
   Council Tax, Internet; entries for 31 Dec); temporary check user
   erased; logs clean apart from the standing custom-integration warning.
+
+### Post-release follow-up (1.1.1)
+
+- The bill editor's delete and end-bill dialogs (and the delete error
+  fallback) still mentioned paid shares; reworded and the bundle
+  rebuilt; released as `v1.1.1`.

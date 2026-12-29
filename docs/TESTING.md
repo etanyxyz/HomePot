@@ -808,3 +808,9 @@ logs."* — **22/22 checks, JOURNEY PASSED**
   installed_commit: "6f573de"`, the on-disk manifest reads `1.1.0`, the
   served bundle carries the new UI, the panel answers 200, the logs stay
   clean and the household data (store 1.5, four bills) is intact.
+
+### 1.1.1 follow-up
+
+- Remaining paid wording in the bill editor removed; bundle rebuilt
+  (187,960 B, 40,570 gzipped); 154 Vitest / tsc / ESLint / Prettier
+  clean; released as `v1.1.1` and updated through the Marketplace.

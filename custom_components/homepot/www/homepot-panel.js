@@ -2776,7 +2776,7 @@ var J = class extends D {
 			try {
 				await e.store.api.billDelete(this.billId), e.navigate(M("bills"));
 			} catch (e) {
-				this.error = e instanceof N ? e.message : "Deleting failed. A bill with a paid share cannot be deleted.";
+				this.error = e instanceof N ? e.message : "Deleting failed.";
 			}
 		}
 	}
@@ -2955,8 +2955,7 @@ var J = class extends D {
       >
         <p>
           The bill stops after
-          <strong>${this.form.endDate || "the chosen date"}</strong>. Past entries and paid shares
-          stay as history.
+          <strong>${this.form.endDate || "the chosen date"}</strong>. Past entries stay as history.
         </p>
       </hp-dialog>
 
@@ -2971,10 +2970,7 @@ var J = class extends D {
 			this.confirmingDelete = !1, e.dismissDialog("bill-delete");
 		}}
       >
-        <p>
-          This removes the bill and its unpaid entries. A bill with any paid share cannot be deleted
-          — end it instead.
-        </p>
+        <p>This removes the bill and its entries. To keep the history, end the bill instead.</p>
       </hp-dialog>
     `;
 	}
