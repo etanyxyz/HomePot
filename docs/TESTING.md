@@ -864,3 +864,59 @@ logs."* — **22/22 checks, JOURNEY PASSED**
   `0f753663595a1d1ffae80a6baf02f25b`), verified: store 1.5, members
   etany + Partner, four bills/entries, India Trip goal, Marketplace
   record v1.2.0 @ 378b3c7, panel 200, logs clean.
+
+## Feedback round 3 — 2026-12-29
+
+### Automated (sandbox venv, HA 2026.12.2 test harness)
+
+- Pytest: **245 passed** — new `tests/integration/test_personal_bills_api.py`
+  (visibility, privacy answers `not_found`, personal creation ownership,
+  shared/personal pots and trends), unit tests for shared/personal pots
+  and trends, sensor totals/next-due excluding personal bills, reminder
+  privacy guard. Ruff + mypy strict clean.
+
+### Frontend (VM node:26-alpine container)
+
+- Vitest: **163 passed** across 19 files — Overview scope toggle
+  switching pot/due list/donut/trends, localStorage persistence, no
+  due-status badges; Bills search/category/member filters driving both
+  charts, filtered heading and no-matching-bills state.
+- tsc, ESLint, Prettier clean. Build: **196,260 B** (41,774 gzipped).
+
+### Real-browser check (Chromium against the sandbox)
+
+- Demo household seeded (HP Alex + HP Sam, six shared bills and Alex's
+  personal Phone bill); **28/28** checks passed:
+  - Overview defaults to Shared (pot £1,397.00, shared bills only, no
+    Phone, 6 due rows) with zero due-status badges;
+  - Personal shows "Your pot" £828.50, your share per category
+    (Phone included in Utility £127.50), 7 due rows, personal table
+    Category | Your share, personal donut/trend totals, and survives a
+    reload;
+  - Bills charts include the owner's Phone; search "Rent", category
+    Tax and member HP Sam each drive both charts (member filter shows
+    all participants' shares); "· filtered" hint; no-matching-bills
+    state;
+  - Calendar shows Phone £30.00 and £1,427.00 for Alex;
+  - Sam's Overview, Bills and Calendar never show Phone (shared pot
+    £1,397.00, personal pot £598.50);
+  - zero console or page errors.
+
+### README screenshots refresh
+
+- Recaptured all README images (six screens × four widths × two themes
+  plus admin) against v1.3.0 with the demo household; reviewed Overview
+  light/dark with the Shared | Personal toggle, Bills, and Calendar.
+  Owner store restored byte-for-byte afterwards (md5
+  `0f753663595a1d1ffae80a6baf02f25b`).
+
+### Marketplace update
+
+- `v1.3.0` installed over the sandbox through the Marketplace
+  WebSocket API (`marketplace/repository/refresh` +
+  `marketplace/repository/install` with `version: "v1.3.0"`); after a
+  restart the Marketplace record shows `version_installed: "v1.3.0",
+  installed_commit: "c76f620"`, the on-disk manifest reads `1.3.0`, the
+  served bundle carries the scope toggle, the panel answers 200, logs
+  are clean and the household data (store 1.5, etany + Partner, four
+  bills/entries, India Trip goal) is intact.

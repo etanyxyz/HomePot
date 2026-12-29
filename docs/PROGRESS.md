@@ -1115,3 +1115,75 @@ categories; nothing extra beyond this for now).
   on-disk manifest 1.2.0, panel 200, logs clean, store 1.5 and the
   household (etany + Partner; four bills) intact; temporary check user
   erased.
+
+## Feedback round 3 — 2026-12-29 (release 1.3.0)
+
+The owner asked to remove the bill due-status system, split the Overview
+into Shared and Personal pots (with every Overview chart following),
+and make the Bills filters drive the charts. Fifteen clarifying
+questions were answered first: remove all due-list badges; keep goals'
+Overdue and reminders; classify a bill as personal when its split has
+one participant (shared when 2+); the personal pot shows your share of
+all bills (shared + own personal), the shared pot keeps household totals
+of shared bills; personal bills are private to their owner; the toggle
+remembers the last choice; pot, due list, donut and trends follow it;
+Bills/Calendar stay otherwise unchanged; all three filters drive both
+charts (member filter matches participants, shows all shares); search
+matches bill names; empty results say "No matching bills."; the
+heading shows "· filtered".
+
+### What changed
+
+- **No bill due-status badges**: Overview due rows show name, date and
+  amount only; the overdue/due-soon logic and styles are gone. Goals keep
+  their overdue badge and date-only reminders are unchanged.
+- **Personal bills (automatic + private)**: `services/bills.personal_owner`
+  / `bill_visible_to` / `visible_bills`; one-participant splits belong
+  to that member and are hidden from everyone else in `bills/list`,
+  `month/get`, `entries/update` and mutations (answered `not_found`),
+  and cannot be created/assigned for someone else (`invalid`).
+- **Shared and personal pots** (`summary/household`): top-level fields
+  remain the shared pot (shared bills only, household totals + caller's
+  share); new `personal` block carries the caller's share of all visible
+  bills by category and total. Needs-review lists are scoped to visible
+  bills. `summary/trends` adds a per-month `personal` series beside the
+  shared series.
+- **Sensors/notify**: household sensors exclude personal bills (totals
+  and next-bill-due); reminders still reach only the owner.
+- **Overview toggle** (`screens/overview.ts`): Shared | Personal buttons
+  persisted in `localStorage` (`homepot.overview.scope`, default
+  Shared). Pot title/caption/legend/table, due list, category donut,
+  trends chart/table and needs-review follow the scope; `hp-pot` gained a
+  `name` property for "Your pot" accessible labels.
+- **Bills filters drive charts** (`screens/bills.ts`): search, category
+  and member filters filter the month's entries for both charts and
+  their tables; heading shows "· filtered"; zero matches show "No
+  matching bills.".
+- README feature bullets updated.
+
+### Test results (this session)
+
+- Pytest: **245 passed** (new personal-bill API/privacy tests, sensors
+  personal exclusion, notify privacy, summary/trends dual series), ruff +
+  mypy strict clean.
+- Vitest: **163 passed** across 19 files (new Overview scope toggle/
+  persistence/due-list tests, Bills filter-driven charts/empty-state
+  tests); tsc/ESLint/Prettier clean; bundle **196,260 B** (41,774
+  gzipped).
+- Real-browser check (28/28) against a seeded demo household (shared
+  bills + Alex's personal Phone): default shared pot/due list/charts,
+  no badges, personal pot £828.50 with Phone, reload persistence,
+  filters drive both charts/empty state, Calendar totals, and Sam never
+  sees Phone in Overview, Bills or Calendar; zero console errors.
+- README screenshots refreshed for 1.3.0 (toggle and "shared bills this
+  month" caption visible; personal Phone appears for its owner in
+  Bills/Calendar); sandbox store restored byte-for-byte after the demo
+  (md5 `0f753663595a1d1ffae80a6baf02f25b`).
+
+### Sandbox state after this session
+
+- Marketplace update to `v1.3.0` verified: record `v1.3.0 @ c76f620`,
+  on-disk manifest 1.3.0, served bundle has the scope toggle, panel 200,
+  store 1.5 and the owner household (etany + Partner; four bills, four
+  entries, India Trip goal) intact; logs clean apart from the standing
+  custom-integration warning.
